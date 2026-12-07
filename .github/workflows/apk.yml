@@ -1,5 +1,7 @@
 name: Тестовая сборка APK
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
