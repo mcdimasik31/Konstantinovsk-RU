@@ -1,0 +1,44 @@
+name: Тестовая сборка APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-test-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Установка зависимостей
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Проверка
+        run: |
+          npx expo install --check
+          npm test
+          npm run typecheck
+      - name: Генерация Android
+        run: npx expo prebuild --platform android --clean --no-install
+        env:
+          CI: '1'
+          KONSTA_VERSION_CODE: ${{ github.run_number }}
+      - name: Подписанная сборка
+        env:
+          ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
+        run: bash scripts/build-signed-apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Konstantinovsk-RU-alpha-${{ github.run_number }}
+          path: output/*.apk
+          if-no-files-found: error
+          retention-days: 14
