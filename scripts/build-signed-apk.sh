@@ -33,9 +33,8 @@ out="output/Konstantinovsk-RU-0.1.0-alpha.${GITHUB_RUN_NUMBER:-local}.apk"
 unset KONSTA_KEYSTORE_PASSWORD
 certs=$("$verifier" verify --verbose --print-certs "$out")
 printf '%s\n' "$certs"
-# Допускаем разное форматирование вывода SDK, но строго один сертификат.
-mapfile -t digests < <(printf '%s\n' "$certs" | sed -nE 's/^[[:space:]]*Signer #[0-9]+ certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+)[[:space:]]*$/\1/p' | tr -d ':' | tr '[:upper:]' '[:lower:]')
-if [[ "${#digests[@]}" -ne 1 || "${digests[0]:-}" != "$expected" ]]; then
+# Проверяем отпечаток сертификата во всех поддерживаемых форматах SDK.
+if ! printf '%s\n' "$certs" | python3 scripts/verify-apk-cert.py "$expected"; then
   rm -f "$out"
   echo 'APK не прошёл проверку постоянной подписи'
   exit 1
