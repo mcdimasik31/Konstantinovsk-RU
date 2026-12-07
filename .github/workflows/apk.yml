@@ -34,7 +34,9 @@ jobs:
         env:
           CI: '1'
           KONSTA_VERSION_CODE: ${{ github.run_number }}
-      - name: Подписанная сборка
+      - name: Компиляция Android APK
+        run: cd android && ./gradlew --no-daemon :app:assembleRelease
+      - name: Постоянная подпись и проверка APK
         env:
           ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
         run: bash scripts/build-signed-apk.sh
