@@ -11,7 +11,8 @@ alter table public.kr_profiles enable row level security;
 revoke all on public.kr_profiles from anon, authenticated;
 grant select on public.kr_profiles to authenticated;
 grant insert (id,display_name,username,bio) on public.kr_profiles to authenticated;
-grant update (display_name,username,bio) on public.kr_profiles to authenticated;
+-- PostgREST upsert includes id in the update; owner-only RLS prevents changing ownership.
+grant update (id,display_name,username,bio) on public.kr_profiles to authenticated;
 drop policy if exists kr_own_read on public.kr_profiles;
 create policy kr_own_read on public.kr_profiles for select to authenticated using ((select auth.uid())=id);
 drop policy if exists kr_own_insert on public.kr_profiles;
