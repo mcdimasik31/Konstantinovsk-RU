@@ -38,6 +38,9 @@ jobs:
           KONSTA_VERSION_CODE: ${{ github.run_number }}
       - name: Компиляция Android APK
         run: cd android && ./gradlew --no-daemon :app:assembleRelease
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       - name: Постоянная подпись и проверка APK
         env:
           ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
