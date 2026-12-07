@@ -63,7 +63,7 @@ export function AccountPanel({colors:c}:{colors:Colors}){
  {codeMode&&input('Код из письма',code,setCode,{keyboardType:'number-pad',maxLength:10})}
  {button(mode==='login'?'Войти':mode==='signup'?'Создать аккаунт':mode==='forgot'?'Отправить код':mode==='newPassword'?'Сохранить пароль':'Подтвердить код',submit,true,!canSubmit)}
  {mode==='login'?<>{button('Регистрация',()=>switchMode('signup'))}{button('Забыли пароль?',()=>switchMode('forgot'))}</>:mode==='newPassword'?button('Отменить и выйти',logout):button('Вернуться ко входу',()=>switchMode('login'))}
- {mode==='confirm'&&button('Отправить новый код',()=>{void perform(async()=>{const {error}=await supabase.auth.resend({type:'signup',email:normalizeEmail(email)});if(error)throw error;setMessage('Код запрошен.');});},false,!validEmail(email))}
+ {mode==='confirm'&&button('Отправить новый код',()=>{void perform(async()=>{if(!supabase)return;const {error}=await supabase.auth.resend({type:'signup',email:normalizeEmail(email)});if(error)throw error;setMessage('Код запрошен.');});},false,!validEmail(email))}
  {mode==='recover'&&button('Запросить код повторно',()=>switchMode('forgot'))}
  </>}
  {busy&&<ActivityIndicator color={c.text}/>}
