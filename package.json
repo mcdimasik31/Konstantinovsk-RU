@@ -1,6 +1,6 @@
 {
   "name": "konstantinovsk-ru",
-  "version": "0.9.20",
+  "version": "0.9.21",
   "private": true,
   "main": "index.ts",
   "engines": {
@@ -59,7 +59,7 @@
     "react-native-keyboard-controller": "1.20.7",
     "react-native-pager-view": "8.0.0",
     "expo-document-picker": "~55.0.17",
-    "react-native-compressor": "1.19.2",
+    "react-native-compressor": "1.19.4",
     "react-native-webrtc": "124.0.7",
     "@config-plugins/react-native-webrtc": "14.0.0",
     "@notifee/react-native": "9.1.8",
