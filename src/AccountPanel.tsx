@@ -1,7 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,AppState,Image,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import type {Session} from '@supabase/supabase-js';
-import {supabase} from './backend';
+import {supabase,checkAuthConnection} from './backend';
+import {explainAuth as explain} from './authErrors';
 import { ProfilePro } from './ProfilePro';
 import {normalizeEmail,normalizeUsername,validEmail,validPassword,validCode,validProfile} from './accountValidation';
 type Colors={bg:string;card:string;text:string;muted:string;line:string;accent:string;inverse:string};
@@ -9,11 +10,6 @@ type Mode='login'|'signup'|'confirm'|'forgot'|'recover'|'newPassword';
 type Profile={display_name:string;username:string;bio:string};
 const blank:Profile={display_name:'',username:'',bio:''};
 const logo=require('../assets/icon.png');
-function explain(error:unknown) {
- const e=error as {code?:string;message?:string};
- const messages:Record<string,string>={invalid_credentials:'Неверная почта или пароль.',email_not_confirmed:'Подтвердите электронную почту.',otp_expired:'Код истёк или неверен. Запросите новый.',over_email_send_rate_limit:'Слишком много запросов. Попробуйте позже.',weak_password:'Выберите более надёжный пароль.',user_already_exists:'Не удалось зарегистрироваться. Попробуйте войти.', '23505':'Это имя пользователя уже занято.'};
- return messages[e?.code||'']||'Не удалось выполнить запрос. Проверьте подключение и повторите попытку.';
-}
 export function AccountPanel({colors:c}:{colors:Colors}){
  const [mode,setMode]=useState<Mode>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[code,setCode]=useState(''),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(!!supabase),[message,setMessage]=useState(''),[session,setSession]=useState<Session|null>(null),[profile,setProfile]=useState<Profile>(blank),[editing,setEditing]=useState(false),[profileReady,setProfileReady]=useState(false);
  const recovery=useRef(false),lock=useRef(false);
@@ -33,7 +29,7 @@ export function AccountPanel({colors:c}:{colors:Colors}){
   if(!supabase)return;const client=supabase;const address=normalizeEmail(email);
   if(mode==='newPassword'){if(!validPassword(password))return;const {error}=await client.auth.updateUser({password});if(error)throw error;recovery.current=false;switchMode('login');setMessage('Пароль изменён.');return;}
   if(!validEmail(address))return;
-  if(mode==='login'){if(!validPassword(password))return;const {error}=await client.auth.signInWithPassword({email:address,password});if(error)throw error;setPassword('');return;}
+  if(mode==='login'){if(!validPassword(password))return;const {error}=await client.auth.signInWithPassword({email:address,password});if(error){if(error.code==='email_not_confirmed'){switchMode('confirm');setMessage('Почта не подтверждена. Введите ранее полученный код или запросите новый.');return;}throw error;}setPassword('');return;}
   if(mode==='signup'){if(!validPassword(password))return;const {data,error}=await client.auth.signUp({email:address,password});if(error)throw error;setPassword('');if(!data.session){switchMode('confirm');setMessage('Введите код из письма.');}return;}
   if(mode==='forgot'){const {error}=await client.auth.resetPasswordForEmail(address);if(error)throw error;switchMode('recover');setMessage('Если аккаунт существует, код отправлен на почту.');return;}
   if(!validCode(code))return;
@@ -64,10 +60,11 @@ export function AccountPanel({colors:c}:{colors:Colors}){
  {passwordMode&&<>{input('Пароль (от 10 символов)',password,setPassword,{secureTextEntry:!show,autoCapitalize:'none',autoCorrect:false,maxLength:128})}{button(show?'Скрыть пароль':'Показать пароль',()=>setShow(v=>!v))}</>}
  {codeMode&&input('Код из письма',code,setCode,{keyboardType:'number-pad',maxLength:10})}
  {button(mode==='login'?'Войти':mode==='signup'?'Создать аккаунт':mode==='forgot'?'Отправить код':mode==='newPassword'?'Сохранить пароль':'Подтвердить код',submit,true,!canSubmit)}
- {mode==='login'?<>{button('Регистрация',()=>switchMode('signup'))}{button('Забыли пароль?',()=>switchMode('forgot'))}</>:mode==='newPassword'?button('Отменить и выйти',logout):button('Вернуться ко входу',()=>switchMode('login'))}
+ {mode==='login'?<>{button('Регистрация',()=>switchMode('signup'))}{button('Забыли пароль?',()=>switchMode('forgot'))}{button('Подтвердить почту',()=>switchMode('confirm'))}</>:mode==='newPassword'?button('Отменить и выйти',logout):button('Вернуться ко входу',()=>switchMode('login'))}
  {mode==='confirm'&&button('Отправить новый код',()=>{void perform(async()=>{if(!supabase)return;const {error}=await supabase.auth.resend({type:'signup',email:normalizeEmail(email)});if(error)throw error;setMessage('Код запрошен.');});},false,!validEmail(email))}
  {mode==='recover'&&button('Запросить код повторно',()=>switchMode('forgot'))}
  </>}
+ {!session&&supabase&&button('Проверить подключение к серверу',()=>{void perform(async()=>setMessage(await checkAuthConnection()));})}
  {busy&&<ActivityIndicator color={c.text}/>}
  {!!message&&<Text accessibilityLiveRegion="polite" style={{color:c.text,lineHeight:20}}>{message}</Text>}
  </View>;

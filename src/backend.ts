@@ -29,3 +29,20 @@ function safeKey(value:string) {
  return false;
 }
 export const supabase = /^https:\/\/[^\s]+$/.test(url)&&safeKey(key)?createClient(url,key,{auth:{storage,storageKey:'konsta.auth.session',autoRefreshToken:true,persistSession:true,detectSessionInUrl:false,lock:processLock}}):null;
+
+
+// Read-only check of the actual Auth endpoint. No user data, passwords or tokens are sent.
+export async function checkAuthConnection():Promise<string>{
+ if(!supabase)return 'Тестовый сервер не настроен в сборке.';
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),12000);
+ try{
+  const response=await fetch(url.replace(/\/+$/,'')+'/auth/v1/settings',{method:'GET',headers:{apikey:key,Accept:'application/json'},signal:controller.signal});
+  if(!response.ok)return 'Сервер ответил HTTP '+response.status+'. Проверьте настройки проекта и публичный ключ.';
+  const data=await response.json();
+  if(!data||typeof data!=='object'||!data.external||typeof data.external.email!=='boolean')return 'Сервер ответил, но не вернул ожидаемые настройки Auth.';
+  if(data.disable_signup===true||data.external.email===false)return 'Сервер доступен, но регистрация по почте отключена.';
+  return 'Сервер авторизации доступен. Отправка писем SMTP этой проверкой не проверяется.';
+ }catch{return 'Не удалось получить ответ от сервера авторизации. Проверьте Wi-Fi, мобильную сеть, VPN и доступность проекта.';}
+ finally{clearTimeout(timeout);}
+}
