@@ -65,7 +65,7 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,onProfile
  if(authLoading)return <Skeleton c={c} rows={2}/>;
  if(!client||!uid)return <View style={boxStyle}>{text('Городская лента')}{text('Войдите в аккаунт и создайте профиль, чтобы читать и публиковать записи. Тестовая сеть не предназначена для реальных персональных данных.',true)}{button('Перейти в профиль',onProfile,true)}</View>;
  return <View style={{gap:12}}>
- {button('Что нового у тебя?  ＋',()=>setDraft({...empty}),true)}
+ {button('Что нового у тебя?',()=>setDraft({...empty}),true)}
  <FilterStrip c={c} disabled={busy} items={sections.map(([key,label])=>({key,label,selected:section===key,onPress:()=>{setSection(key);setRows([]);setMore(false);void run(()=>load(key));}}))}/>
  <View style={s.row}>{button(search?'Скрыть поиск':'Поиск',()=>setSearch(v=>!v))}{button('Обновить',()=>void run(()=>load()))}</View>
  {search&&<>{input('Поиск записей и авторов',query,setQuery,100)}{button('Найти',()=>void run(()=>load(section,query)),true)}</>}

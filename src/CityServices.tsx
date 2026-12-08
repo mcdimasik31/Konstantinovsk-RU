@@ -66,7 +66,7 @@ function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors
  {button('Выбрать фотографию',choose)}{photo?<Image source={{uri:photo.uri}} resizeMode="contain" style={s.photo}/>:edit?.photo&&!dropPhoto?<Photo entry={edit} c={c} revision={revision}/>:null}
  {(photo||edit?.photo&&!dropPhoto)&&button('Убрать фото',()=>{setPhoto(null);setDropPhoto(true);})}
  {button(edit&&edit.state!=='draft'?'Сохранить':'Опубликовать',submit,true,!validDraft(category,form))}{button('Отмена',cancel)}</View>:report?<View style={card}>{heading('Жалоба')}{input('Причина жалобы',reason,setReason,500,true)}{button('Отправить',()=>action(report,'report',reason),true,reason.trim().length<5)}{button('Отмена',()=>setReport(null))}</View>:<>
- {button('＋ Создать запись',()=>start(),true)}
+ {button('Создать запись',()=>start(),true)}
  <FilterStrip c={c} disabled={busy} items={(['all','mine','saved'] as const).map((v,i)=>({key:v,label:['Все','Мои','Избранное'][i],selected:section===v,onPress:()=>{setSection(v);setRows([]);void run(()=>load(v));}}))}/>
  {input('Поиск по названию, описанию или адресу',query,setQuery,100)}{button('Найти / обновить',()=>void run(()=>load()))}
  <CategoryGroup c={c} title="Категории">{[['','Все типы'],...Object.entries(meta.types)].map(([v,label],i,a)=><CategoryRow key={v} c={c} icon={category} label={label} selected={sub===v} last={i===a.length-1} disabled={busy} onPress={()=>{setSub(v);setRows([]);void run(()=>load(section,query,v));}}/>)}</CategoryGroup>

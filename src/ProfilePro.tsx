@@ -60,21 +60,21 @@ export function ProfilePro({uid,colors:c,area='appearance'}:{uid:string;colors:C
  const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} maxLength={maxLength} multiline={multiline} editable={!busy} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle}]}/>;
  if(!loaded)return <View style={s.group}>{heading('Профили PRO')}{busy?<Skeleton c={c} rows={1}/>:button('Загрузить профиль',()=>void run(refresh))}{!!error&&text(error,true)}</View>;
  return <View style={s.group}>
- {area==='appearance'&&<>{heading('Внешний вид профиля')}
+ {area==='appearance'&&<>
  <ProfileMedia id={uid} kind="cover" enabled={extra.cover} c={c} revision={revision}/>
  <View style={s.row}><ProfileMedia id={uid} kind="avatar" enabled={extra.avatar} c={c} revision={revision}/><View style={{flex:1,gap:5}}>{extra.verified&&text('✓ Подтверждённый профиль')}{text(extra.status||'Статус не установлен',true)}</View></View>
  <View style={s.row}>{button('Аватар',()=>upload('avatar'))}{button('Обложка',()=>upload('cover'))}</View>
  {extra.avatar&&button('Удалить аватар',()=>remove('avatar'))}{extra.cover&&button('Удалить обложку',()=>remove('cover'))}
  <View style={{flexDirection:'row',gap:6}}>{[['Друзья',stats.friends],['Подписчики',stats.followers],['Подписки',stats.following]].map(([label,count])=><View key={label} style={{flex:1,backgroundColor:c.soft,borderRadius:16,padding:10,alignItems:'center',gap:4}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>{count}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{color:c.muted,fontSize:11}}>{label}</Text></View>)}</View>
  </>}
- {area==='privacy'&&<>{heading('Статус и приватность')}
+ {area==='privacy'&&<>
  {input('Личный статус',draft.status,v=>setDraft(p=>({...p,status:v})),100)}
  <CategoryGroup c={c} title="Кто видит профиль">{(['members','friends','private'] as const).map((v,i)=><CategoryRow key={v} c={c} icon="shield" label={visibilityNames[v]} selected={draft.visibility===v} disabled={busy} last={i===2} onPress={()=>setDraft(p=>({...p,visibility:v}))}/>)}</CategoryGroup>
  <CategoryGroup c={c} title="Поиск"><CategoryRow c={c} icon="search" label="Показывать меня в поиске" value={draft.discoverable?'Вкл.':'Выкл.'} selected={draft.discoverable} disabled={busy} last onPress={()=>setDraft(p=>({...p,discoverable:!p.discoverable}))}/></CategoryGroup>
  {text('Скрытый профиль не участвует в поиске. Для режима «Только друзья» в поиске видны лишь имя, ник и значок.',true)}
  {button('Сохранить настройки',save,true,!validStatus(draft.status))}
  </>}
- {(area==='people'||area==='blocked')&&<>{heading(area==='blocked'?'Чёрный список':'Земляки и связи')}
+ {(area==='people'||area==='blocked')&&<>
  {area==='people'&&<CategoryGroup c={c} title="Категории">{profileSections.filter(([v])=>v!=='blocked').map(([v,label],i)=><CategoryRow key={v} c={c} icon={v==='search'?'search':'communities'} label={label} value={v==='incoming'&&stats.incoming?String(stats.incoming):undefined} selected={section===v} last={i===5} disabled={busy} onPress={()=>changeSection(v)}/>)}</CategoryGroup>}
  {section==='search'&&<>{input('Имя или @username',query,v=>{setQuery(v);setRows([]);setMore(false);},70)}{button('Найти жителей',()=>void run(()=>list('search')),true,!validSearch(query))}</>}
  {section!=='search'&&button('Обновить список',()=>void run(()=>list()))}
@@ -87,7 +87,7 @@ export function ProfilePro({uid,colors:c,area='appearance'}:{uid:string;colors:C
  </View>;})}
  {more&&button('Загрузить ещё',()=>void run(()=>list(section,page+30)))}
  </>}
- {area==='verification'&&<>{heading('Верификация')}
+ {area==='verification'&&<>
  {text(extra.verified?'✓ Профиль подтверждён':stats.verification==='pending'?'Заявка на рассмотрении':stats.verification==='rejected'?'Заявка отклонена. Повторная подача через 24 часа.':'Подайте заявку на проверку аккаунта.',true)}
  {!extra.verified&&stats.verification!=='pending'&&<>{input('Причина верификации (без паспортов и документов)',reason,setReason,500,true)}{button('Отправить заявку',request,true,!validVerification(reason))}</>}
  {stats.can_review&&<>{heading('Верификация · управление')}{button(reviewOpen?'Обновить заявки':'Открыть заявки',()=>{setReviewOpen(true);void run(loadQueue);})}{reviewOpen&&queue.map(v=><View key={v.id} style={[s.person,{borderColor:c.line}]}>{text(v.display_name+' @'+v.username)}{text(v.reason,true)}{button('Подтвердить',()=>Alert.alert('Верификация','Подтвердить этот профиль?',[{text:'Отмена'},{text:'Подтвердить',onPress:()=>review(v.id,true)}]),true)}{button('Отклонить',()=>review(v.id,false))}</View>)}</>}
