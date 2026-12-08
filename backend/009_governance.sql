@@ -197,14 +197,25 @@ $$;
 
 -- Official chat is a dedicated group. Never turn a private group public by matching its title.
 create table if not exists public.kr_official_chat(
- singleton boolean primary key default true check(singleton),chat_id uuid not null unique references public.kr_chats(id) on delete restrict
+ singleton boolean primary key default true check(singleton),chat_id uuid not null unique references public.kr_chats(id) on delete restrict,
+ public_since timestamptz not null default clock_timestamp()
 );
+alter table public.kr_official_chat add column if not exists public_since timestamptz not null default clock_timestamp();
 alter table public.kr_official_chat enable row level security;
 revoke all on public.kr_official_chat from public,anon,authenticated;
-do $city$ declare cid uuid; begin
+-- Optional: before this migration, set kr.official_city_chat_id to the exact UUID of the existing group.
+-- Only the database operator may select it; old private history remains unavailable to new members.
+do $city$ declare cid uuid; chosen text:=nullif(current_setting('kr.official_city_chat_id',true),''); started timestamptz; begin
  if not exists(select 1 from public.kr_official_chat) then
- insert into public.kr_chats(kind,title) values('group','Общий чат Константиновска') returning id into cid;
- insert into public.kr_official_chat(chat_id) values(cid);
+  if chosen is not null then
+   if chosen !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then raise exception 'Неверный UUID существующего городского чата';end if;
+   select id into cid from public.kr_chats where id=chosen::uuid and kind='group' for update;
+   if cid is null then raise exception 'Указанная группа не найдена';end if;
+   started:=clock_timestamp();
+  else
+   insert into public.kr_chats(kind,title) values('group','Общий чат Константиновска') returning id,created_at into cid,started;
+  end if;
+  insert into public.kr_official_chat(chat_id,public_since) values(cid,started);
  end if;
 end $city$;
 create or replace function public.kr_is_city_chat(cid uuid)
@@ -216,7 +227,7 @@ returns uuid language plpgsql security definer set search_path='' as $$
 declare me uuid:=public.kr_active_uid(); cid uuid; started timestamptz;
 begin
  if me is null or not exists(select 1 from public.kr_profiles where id=me) then raise exception 'Создайте профиль' using errcode='42501';end if;
- select c.id,c.created_at into cid,started from public.kr_official_chat o join public.kr_chats c on c.id=o.chat_id;
+ select o.chat_id,o.public_since into cid,started from public.kr_official_chat o;
  insert into public.kr_chat_members(chat_id,user_id,joined_at) values(cid,me,started) on conflict do nothing;
  return cid;
 end $$;
@@ -285,7 +296,7 @@ begin
  actor_rank:=public.kr_admin_require(1);
  if reason_text is null or char_length(btrim(reason_text)) not between 5 and 500 then raise exception 'Укажите причину';end if;
  select m.sender,m.chat_id into target,cid from public.kr_messages m where m.id=mid and not m.deleted and m.sent_at is not null and public.kr_is_city_chat(m.chat_id) for update;
- if target is null or (target<>auth.uid() and public.kr_admin_rank(target)>=actor_rank) then raise exception 'Недостаточно прав' using errcode='42501';end if;
+ if target is null or (target<>auth.uid() and public.kr_admin_rank(target)>=actor_rank and not (actor_rank=2 and public.kr_admin_rank(target)=2)) then raise exception 'Недостаточно прав' using errcode='42501';end if;
  update public.kr_messages set deleted=true,body='' where id=mid;
  perform public.kr_admin_log('city_chat_hide',mid::text,btrim(reason_text));
 end $$;
