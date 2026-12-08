@@ -1,4 +1,6 @@
 import {DeviceLockSettings} from './DeviceLock';
+import {useForm,useWatch} from 'react-hook-form';
+import {diagnosticsConfigured,sendDiagnosticTest} from './diagnostics';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,AppState,BackHandler,Image,Pressable,StyleSheet,View} from 'react-native';
 import {Text,TextInput} from './Typography';
@@ -26,7 +28,10 @@ const logo=require('../assets/icon.png');
 type Page='root'|'edit'|ProfileArea|'security'|'notifications'|'theme'|'updates'|'about'|'help';
 const pageTitles:Record<Page,string>={root:'Профиль',edit:'Управление профилем',appearance:'Фото и обложка',privacy:'Конфиденциальность',people:'Друзья и подписчики',blocked:'Чёрный список',verification:'Верификация',security:'Пароль и безопасность',notifications:'Уведомления',theme:'Оформление',updates:'Обновления и MAX',about:'О приложении',help:'Помощь'};
 export function AccountPanel({colors:c,visible,themeLabel,themeContent,distributionContent,onNotices,onHome,onPageChange}:{colors:Colors;visible:boolean;themeLabel:string;themeContent:React.ReactNode;distributionContent:React.ReactNode;onNotices:()=>void;onHome:()=>void;onPageChange:()=>void}){
- const [mode,setMode]=useState<Mode>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[code,setCode]=useState(''),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(!!supabase),[message,setMessage]=useState(''),[session,setSession]=useState<Session|null>(null),[profile,setProfile]=useState<Profile>(blank),[editing,setEditing]=useState(false),[profileReady,setProfileReady]=useState(false);
+ const {control,setValue}=useForm({defaultValues:{email:'',password:'',code:''}});
+ const email=useWatch({control,name:'email'}),password=useWatch({control,name:'password'}),code=useWatch({control,name:'code'});
+ const setEmail=(v:string)=>setValue('email',v),setPassword=(v:string)=>setValue('password',v),setCode=(v:string)=>setValue('code',v);
+ const [mode,setMode]=useState<Mode>('login'),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(!!supabase),[message,setMessage]=useState(''),[session,setSession]=useState<Session|null>(null),[profile,setProfile]=useState<Profile>(blank),[editing,setEditing]=useState(false),[profileReady,setProfileReady]=useState(false);
  const [page,setPage]=useState<Page>('root'),[avatar,setAvatar]=useState(false),[cover,setCover]=useState(false),[status,setStatus]=useState(''),[counts,setCounts]=useState({friends:0,followers:0,following:0}),[verified,setVerified]=useState(false);
  const recovery=useRef(false),lock=useRef(false);
  const savedProfile=useRef<Profile>(blank);
@@ -92,7 +97,7 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  {page==='notifications'&&<CategoryGroup c={c} title="В приложении"><CategoryRow c={c} icon="bell" label="Центр уведомлений" last onPress={onNotices}/></CategoryGroup>}
  {page==='theme'&&themeContent}{page==='updates'&&distributionContent}
  {page==='about'&&<View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}><Image source={logo} style={s.logo}/>{text('КОНСТАНТИНОВСК.RU')}{text('Один город. Тысячи историй.')}{text('Версия '+APP_VERSION+' Alpha · тестовая сборка',true)}{text('Городская социальная сеть: публикации, общение, сообщества и сервисы.')}</View>}
- {page==='help'&&<View style={{gap:12}}><CategoryGroup c={c} title="Быстрые действия"><CategoryRow c={c} icon="home" label="Вернуться к ленте" onPress={onHome}/><CategoryRow c={c} icon="refresh" label="Проверить подключение" last navigate={false} disabled={busy} onPress={()=>void perform(async()=>setMessage(await checkAuthConnection()))}/></CategoryGroup>{text('Жалобы на контент доступны в меню соответствующей публикации или городской записи. Не передавайте пароли и коды подтверждения другим людям.',true)}</View>}
+ {page==='help'&&<View style={{gap:12}}><CategoryGroup c={c} title="Быстрые действия"><CategoryRow c={c} icon="home" label="Вернуться к ленте" onPress={onHome}/><CategoryRow c={c} icon="refresh" label="Проверить подключение" last navigate={false} disabled={busy} onPress={()=>void perform(async()=>setMessage(await checkAuthConnection()))}/></CategoryGroup>{diagnosticsConfigured&&button('Отправить тест диагностики',()=>Alert.alert('Отправить тест?', 'Будет отправлено тестовое событие и версия приложения в Sentry. Сервис также получает сетевой IP-адрес. Пароли, сообщения и данные аккаунта не отправляются.',[{text:'Отмена',style:'cancel'},{text:'Отправить',onPress:()=>void perform(async()=>setMessage(await sendDiagnosticTest()?'Тест передан SDK диагностики.':'Не удалось завершить отправку.'))}]))}{text('Жалобы на контент доступны в меню соответствующей публикации или городской записи. Не передавайте пароли и коды подтверждения другим людям.',true)}</View>}
  </>}
  <View style={{display:page==='notifications'&&profileReady&&!!savedProfile.current.username?'flex':'none'}}>{profileReady&&!!savedProfile.current.username&&<PushPreferences key={'push-'+uid} uid={uid} c={c}/>}</View>
  {share&&<ShareObject c={c} kind="profile" id={uid} open onClose={()=>setShare(false)}/>}
