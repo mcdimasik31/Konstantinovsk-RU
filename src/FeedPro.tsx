@@ -1,0 +1,102 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {ActivityIndicator,Alert,AppState,Image,Modal,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';
+import {File} from 'expo-file-system';
+import {useVideoPlayer,VideoView} from 'expo-video';
+import {decode} from 'base64-arraybuffer';
+import {supabase} from './backend';
+import {audienceLabels,parsePoll,validPoll,validPost,mediaKey,validComment,validMediaSize,maxMediaBytes,textParts} from './publicationLogic';
+import type {Audience,MediaKind} from './publicationLogic';
+type Colors={bg:string;card:string;text:string;muted:string;line:string;accent:string;inverse:string};
+type Entry={id:string;author_id:string;author_name:string;username:string;verified:boolean;body:string;audience:Audience;media:MediaKind;media_key:string;poll:string[];original_id:string|null;original_body:string|null;original_author:string|null;published_at:string;edited:boolean;reactions:number;comments:number;my_reaction:string|null;saved:boolean;my_vote:number|null;votes:number[]};
+type Comment={id:string;author_id:string;author_name:string;body:string;created_at:string};
+type Section='all'|'following'|'mine'|'saved';
+type Draft={body:string;audience:Audience;poll:string;asset:ImagePicker.ImagePickerAsset|null;editing:Entry|null;original:Entry|null};
+const empty:Draft={body:'',audience:'members',poll:'',asset:null,editing:null,original:null};
+const sections:[Section,string][]=[['all','Все'],['following','Подписки'],['mine','Мои'],['saved','Сохранённые']];
+const bucket='kr-post-media';
+function kindOf(a:ImagePicker.ImagePickerAsset|null):MediaKind{return a?(a.type==='video'?'video':'image'):'none';}
+function Rich({value,c}:{value:string;c:Colors}){return <Text style={{color:c.text,fontSize:16,lineHeight:24}}>{textParts(value).map((p,i)=><Text key={i} style={{fontWeight:p.bold?'700':'400'}}>{p.text}</Text>)}</Text>;}
+function Movie({url}:{url:string}){const player=useVideoPlayer(url);return <VideoView player={player} nativeControls fullscreenOptions={{enable:true}} style={s.media} contentFit="contain"/>;}
+function Attachment({entry,c}:{entry:Entry;c:Colors}){
+ const [url,setUrl]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(false);
+ const load=async()=>{if(!supabase||loading)return;setLoading(true);setError(false);try{const {data,error:e}=await supabase.storage.from(bucket).createSignedUrl(entry.media_key,120);if(e||!data?.signedUrl)throw e||Error('media');setUrl(data.signedUrl);}catch{setError(true);setUrl('');}finally{setLoading(false);}};
+ return <View style={{gap:6}}>{url?(entry.media==='image'?<Image source={{uri:url,cache:'reload'}} resizeMode="contain" style={s.media} onError={()=>{setUrl('');setError(true);}}/>:<Movie url={url}/>):null}
+ <Pressable onPress={()=>url?setUrl(''):void load()} disabled={loading} style={[s.button,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'600'}}>{loading?'Загрузка…':url?'Закрыть вложение':error?'Повторить загрузку':entry.media==='image'?'Открыть фотографию':'Смотреть видео'}</Text></Pressable></View>;
+}
+export function FeedPro({colors:c,visible,composeRequest,searchRequest,onProfile}:{colors:Colors;visible:boolean;composeRequest:number;searchRequest:number;onProfile:()=>void}){
+ const client=supabase;
+ const [uid,setUid]=useState<string|null>(null),[authLoading,setAuthLoading]=useState(!!client),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[section,setSection]=useState<Section>('all'),[query,setQuery]=useState(''),[search,setSearch]=useState(false),[rows,setRows]=useState<Entry[]>([]),[more,setMore]=useState(false),[offset,setOffset]=useState(0),[draft,setDraft]=useState<Draft|null>(null),[commentPost,setCommentPost]=useState<Entry|null>(null),[comments,setComments]=useState<Comment[]>([]),[comment,setComment]=useState(''),[commentOffset,setCommentOffset]=useState(0),[commentMore,setCommentMore]=useState(false),[report,setReport]=useState<Entry|null>(null),[reason,setReason]=useState('');
+ const lock=useRef(false),epoch=useRef(0),lastCompose=useRef(0),lastSearch=useRef(0),userRef=useRef<string|null>(null);
+ useEffect(()=>{if(!client)return;let alive=true;const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{if(!alive)return;const next=session?.user.id||null;if(next!==userRef.current){userRef.current=next;epoch.current++;setUid(next);setReady(false);setRows([]);setDraft(null);setCommentPost(null);setReport(null);setComments([]);setError('');}setAuthLoading(false);});return()=>{alive=false;subscription.unsubscribe();};},[client]);
+ const run=async(fn:()=>Promise<void>)=>{if(!client||lock.current)return;const token=epoch.current;lock.current=true;setBusy(true);setError('');try{await fn();}catch(e){if(token===epoch.current){const x=e as {code?:string;message?:string};setError(x?.code==='PGRST202'||x?.code==='42P01'?'Установите миграцию 003_publications_pro.sql.':x?.message==='Медиа слишком большое'?'Допустимый размер файла — до 20 МБ.':x?.message==='Только MP4'?'Для видео выберите файл MP4.':'Не удалось выполнить действие. Проверьте подключение, профиль и настройки доступа.');}}finally{lock.current=false;setBusy(false);}};
+ async function load(next:Section=section,q=query,start=0){if(!client||!userRef.current)return;const token=epoch.current;const {data,error:e}=await client.rpc('kr_feed',{section:next,query:q.trim(),page_offset:start});if(e)throw e;if(token!==epoch.current)return;const items=(data||[]) as Entry[];setRows(prev=>start?Array.from(new Map(prev.concat(items).map(x=>[x.id,x])).values()):items);setOffset(start);setMore(items.length===20);setReady(true);}
+ useEffect(()=>{if(visible&&uid)void run(()=>load('all',''));},[uid,visible]);
+ useEffect(()=>{if(!visible||!uid)return;const sub=AppState.addEventListener('change',state=>{if(state==='active')void run(()=>load());});return()=>sub.remove();},[visible,uid,section,query]);
+ useEffect(()=>{if(composeRequest===lastCompose.current)return;lastCompose.current=composeRequest;if(uid){setDraft({...empty});}else onProfile();},[composeRequest,uid,onProfile]);
+ useEffect(()=>{if(searchRequest===lastSearch.current)return;lastSearch.current=searchRequest;setSearch(v=>!v);},[searchRequest]);
+ const button=(label:string,action:()=>void,primary=false,disabled=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={action} style={[s.button,{borderColor:c.line,backgroundColor:primary?c.accent:c.card,opacity:busy||disabled?.5:1}]}><Text style={{color:primary?c.inverse:c.text,fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;
+ const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:20}}>{v}</Text>;
+ const input=(label:string,value:string,onChangeText:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={onChangeText} maxLength={maxLength} editable={!busy} multiline={multiline} style={[s.input,{color:c.text,borderColor:c.line},multiline?{minHeight:80,textAlignVertical:'top'}:null]}/>;
+ const choose=(kind:'image'|'video')=>void run(async()=>{const picked=await ImagePicker.launchImageLibraryAsync({mediaTypes:kind==='image'?['images']:['videos'],quality:1,exif:false});if(!picked.canceled&&picked.assets[0]){const a=picked.assets[0];if(kind==='video'&&a.mimeType&&a.mimeType!=='video/mp4')throw Error('Только MP4');if(kind==='video'&&a.fileSize&&a.fileSize>maxMediaBytes)throw Error('Медиа слишком большое');setDraft(d=>d?{...d,asset:a}:d);}});
+ const publish=()=>void run(async()=>{if(!client||!uid||!draft)return;const d=draft;const poll=parsePoll(d.poll),kind=kindOf(d.asset);if(d.editing){const {error:e}=await client.rpc('kr_post_edit',{pid:d.editing.id,content:d.body,scope:d.audience});if(e)throw e;setDraft(null);await load();return;}
+ if(!validPost(d.body,kind,poll,d.original?.id))return;
+ let bytes:ArrayBuffer|null=null;
+ if(d.asset&&kind==='image'){const a=d.asset,max=1600,actions=Math.max(a.width,a.height)>max?[{resize:a.width>=a.height?{width:max}:{height:max}}]:[];const image=await manipulateAsync(a.uri,actions,{compress:0.83,format:SaveFormat.JPEG,base64:true});if(!image.base64)throw Error('image');bytes=decode(image.base64);}
+ if(d.asset&&kind==='video'){const f=new File(d.asset.uri);if(!validMediaSize(f.size))throw Error('Медиа слишком большое');bytes=await f.arrayBuffer();}
+ if(bytes&&!validMediaSize(bytes.byteLength))throw Error('Медиа слишком большое');
+ const {data,error:e}=await client.rpc('kr_post_create',{content:d.body,scope:d.audience,kind,options:poll,source_id:d.original?.id||null});if(e)throw e;const id=data as string;
+ if(bytes){const key=mediaKey(uid,id,kind);try{const {error:u}=await client.storage.from(bucket).upload(key,bytes,{contentType:kind==='image'?'image/jpeg':'video/mp4',upsert:false,cacheControl:'0'});if(u)throw u;const {error:p}=await client.rpc('kr_post_publish',{pid:id});if(p)throw p;}catch(e){await client.rpc('kr_post_delete',{pid:id});await client.storage.from(bucket).remove([key]);throw e;}}
+ setDraft(null);setSection('all');setQuery('');await load('all','');
+ });
+ async function action(p:Entry,operation:string,value=''){if(!client)return;const {error:e}=await client.rpc('kr_post_action',{pid:p.id,operation,value});if(e)throw e;await load();}
+ const act=(p:Entry,operation:string,value='')=>void run(()=>action(p,operation,value));
+ const remove=(p:Entry)=>Alert.alert('Удаление','Удалить публикацию?',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:()=>void run(async()=>{if(!client)return;const {error:e}=await client.rpc('kr_post_delete',{pid:p.id});if(e)throw e;if(p.media_key)await client.storage.from(bucket).remove([p.media_key]);await load();})}]);
+ async function loadComments(p:Entry,start=0){if(!client)return;const {data,error:e}=await client.rpc('kr_post_comments',{pid:p.id,page_offset:start});if(e)throw e;const items=(data||[]) as Comment[];setComments(prev=>start?Array.from(new Map(prev.concat(items).map(x=>[x.id,x])).values()):items);setCommentOffset(start);setCommentMore(items.length===30);}
+ const openComments=(p:Entry)=>{setCommentPost(p);setComments([]);setComment('');setCommentMore(false);void run(()=>loadComments(p));};
+ const boxStyle=[s.card,{backgroundColor:c.card,borderColor:c.line}];
+ if(!visible)return null;
+ if(authLoading)return <ActivityIndicator color={c.text}/>;
+ if(!client||!uid)return <View style={boxStyle}>{text('Городская лента')}{text('Войдите в аккаунт и создайте профиль, чтобы читать и публиковать записи. Тестовая сеть не предназначена для реальных персональных данных.',true)}{button('Перейти в профиль',onProfile,true)}</View>;
+ return <View style={{gap:12}}>
+ {button('Что нового у тебя?  ＋',()=>setDraft({...empty}),true)}
+ <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>{sections.map(([key,label])=><View key={key}>{button(label,()=>{setSection(key);setRows([]);setMore(false);void run(()=>load(key));},section===key)}</View>)}</ScrollView>
+ <View style={s.row}>{button(search?'Скрыть поиск':'Поиск',()=>setSearch(v=>!v))}{button('Обновить',()=>void run(()=>load()))}</View>
+ {search&&<>{input('Поиск записей и авторов',query,setQuery,100)}{button('Найти',()=>void run(()=>load(section,query)),true)}</>}
+ {busy&&<ActivityIndicator color={c.text}/>}
+ {!!error&&text(error,true)}
+ {ready&&!rows.length&&!busy&&text('Публикаций пока нет.',true)}
+ {!ready&&!busy&&button('Загрузить ленту',()=>void run(()=>load()))}
+ {rows.map(p=><View key={p.id} style={boxStyle}>
+ <View style={s.row}><View style={{flex:1}}><Text style={{color:c.text,fontSize:16,fontWeight:'800'}}>{p.author_name}{p.verified?' ✓':''}</Text>{text('@'+p.username+' · '+new Date(p.published_at).toLocaleString('ru-RU'),true)}{text(audienceLabels[p.audience]+(p.edited?' · изменено':''),true)}</View></View>
+ {!!p.body&&<Rich value={p.body} c={c}/>}
+ {!!p.original_id&&<View style={[s.card,{borderColor:c.line}]}>{text('Репост · '+(p.original_author||''),true)}<Rich value={p.original_body||'Медиа или опрос в исходной записи'} c={c}/></View>}
+ {p.media!=='none'&&<Attachment entry={p} c={c}/>}
+ {!!p.poll.length&&<View style={{gap:6}}>{text('Опрос · '+p.votes.reduce((a,b)=>a+Number(b),0)+' голосов',true)}{p.poll.map((opt,i)=><View key={i}>{button((p.my_vote===i+1?'✓ ':'')+opt+' · '+(p.votes[i]||0),()=>act(p,'vote',String(i+1)),p.my_vote===i+1)}</View>)}</View>}
+ <View style={s.row}>{text('Реакции: '+p.reactions,true)}{(['like','love','fire'] as const).map((k,i)=><View key={k}>{button(['👍','♥','🔥'][i],()=>act(p,p.my_reaction===k?'unreact':'react',k),p.my_reaction===k)}</View>)}</View>
+ <View style={s.row}>{button('Комментарии '+p.comments,()=>openComments(p))}{button(p.saved?'Сохранено':'Сохранить',()=>act(p,p.saved?'unsave':'save'),p.saved)}</View>
+ <View style={s.row}>{!p.original_id&&p.audience==='members'&&button('Репост',()=>setDraft({...empty,original:p}))}{p.author_id===uid?<>{button('Изменить',()=>setDraft({...empty,body:p.body,audience:p.audience,editing:p}))}{button('Удалить',()=>remove(p))}</>:button('Жалоба',()=>{setReport(p);setReason('');})}</View>
+ </View>)}
+ {more&&button('Загрузить ещё',()=>void run(()=>load(section,query,offset+20)))}
+ <Modal visible={!!draft} animationType="slide" onRequestClose={()=>{if(!busy)setDraft(null);}}><View style={[s.modal,{backgroundColor:c.bg}]}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:12}}>
+ <Text style={{color:c.text,fontSize:24,fontWeight:'800'}}>{draft?.editing?'Редактирование':draft?.original?'Репост':'Новая публикация'}</Text>
+ {draft&&<>{input('Расскажите свою историю…',draft.body,v=>setDraft(d=>d?{...d,body:v}:d),3000,true)}
+ {button('Добавить жирный текст',()=>setDraft(d=>d?{...d,body:(d.body+' **текст**').slice(0,3000)}:d))}
+ {text('Аудитория',true)}{(['members','friends','private'] as const).map(v=><View key={v}>{button((draft.audience===v?'✓ ':'')+audienceLabels[v],()=>setDraft(d=>d?{...d,audience:v}:d),draft.audience===v)}</View>)}
+ {!draft.editing&&!draft.original&&<><View style={s.row}>{button('Фото',()=>choose('image'))}{button('Видео MP4',()=>choose('video'))}</View>{draft.asset&&<>{text(draft.asset.fileName||'Вложение выбрано',true)}{button('Убрать вложение',()=>setDraft(d=>d?{...d,asset:null}:d))}</>}{input('Опрос: 2–5 вариантов, каждый с новой строки',draft.poll,v=>setDraft(d=>d?{...d,poll:v}:d),505,true)}{!validPoll(parsePoll(draft.poll))&&text('Нужны 2–5 различных вариантов до 100 символов.',true)}</>}
+ {draft.editing&&text('Можно изменить текст и аудиторию. Вложения и варианты опроса сохраняются.',true)}
+ {button(draft.editing?'Сохранить':'Опубликовать',publish,true,draft.editing?false:!validPost(draft.body,kindOf(draft.asset),parsePoll(draft.poll),draft.original?.id))}
+ </>}{!!error&&text(error,true)}{busy&&<ActivityIndicator color={c.text}/>}
+ {button('Закрыть',()=>setDraft(null))}</ScrollView></View></Modal>
+ <Modal visible={!!commentPost} animationType="slide" onRequestClose={()=>{if(!busy)setCommentPost(null);}}><View style={[s.modal,{backgroundColor:c.bg}]}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:12}}>
+ <Text style={{color:c.text,fontSize:24,fontWeight:'800'}}>Комментарии</Text>
+ {input('Комментарий',comment,setComment,500,true)}
+ {button('Отправить',()=>void run(async()=>{if(!commentPost||!client)return;const {error:e}=await client.rpc('kr_post_action',{pid:commentPost.id,operation:'comment',value:comment});if(e)throw e;setComment('');await loadComments(commentPost);await load();}),true,!validComment(comment))}
+ {comments.map(v=><View key={v.id} style={boxStyle}>{text(v.author_name,true)}{text(v.body)}{(v.author_id===uid||commentPost?.author_id===uid)&&button('Удалить',()=>void run(async()=>{if(!client||!commentPost)return;const {error:e}=await client.rpc('kr_comment_delete',{cid:v.id});if(e)throw e;await loadComments(commentPost);await load();}))}</View>)}
+ {commentMore&&button('Ещё комментарии',()=>void run(async()=>{if(commentPost)await loadComments(commentPost,commentOffset+30);}))}
+ {!!error&&text(error,true)}{button('Закрыть',()=>setCommentPost(null))}</ScrollView></View></Modal>
+ <Modal visible={!!report} animationType="slide" onRequestClose={()=>{if(!busy)setReport(null);}}><View style={[s.modal,{backgroundColor:c.bg,padding:20,gap:12}]}>{text('Причина жалобы')}{input('Опишите нарушение',reason,setReason,500,true)}{button('Отправить жалобу',()=>void run(async()=>{if(!client||!report)return;const {error:e}=await client.rpc('kr_post_action',{pid:report.id,operation:'report',value:reason});if(e)throw e;setReport(null);Alert.alert('Жалоба принята');}),true,reason.trim().length<5)}{!!error&&text(error,true)}{button('Отмена',()=>setReport(null))}</View></Modal>
+ </View>;
+}
+const s=StyleSheet.create({card:{borderWidth:1,borderRadius:18,padding:14,gap:12},row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7},button:{minHeight:44,borderWidth:1,borderRadius:12,paddingHorizontal:12,paddingVertical:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:12,padding:12,fontSize:16},media:{width:'100%',height:240,borderRadius:12,backgroundColor:'#151515'},modal:{flex:1,paddingTop:36}});
