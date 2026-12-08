@@ -37,7 +37,7 @@
     "typescript": "~5.9.2"
   },
   "overrides": {
-    "expo-asset": "$expo-asset",
-    "expo-constants": "$expo-constants"
+    "expo-asset": "~55.0.20",
+    "expo-constants": "~55.0.17"
   }
 }
