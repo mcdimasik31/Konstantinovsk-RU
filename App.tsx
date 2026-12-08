@@ -1,7 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Animated,BackHandler,Image,Linking,Modal,Pressable,RefreshControl,ScrollView,StatusBar,StyleSheet,useColorScheme,View} from 'react-native';
 import {Text} from './src/Typography';
-import {useNetInfo} from '@react-native-community/netinfo';
+import NetInfo,{useNetInfo} from '@react-native-community/netinfo';
+import {QueryClient,QueryClientProvider,onlineManager} from '@tanstack/react-query';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {MotionPanel,MotionPress,ThemeSurface} from './src/MotionUI';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
@@ -33,10 +34,12 @@ import {parseShare} from './src/governanceLogic';
 import {CityAlerts,CityMap,GlobalSearch} from './src/CityProUI';
 import {useActivityPing} from './src/ControlUI';
 import type {Colors,ThemePreference} from './src/designTheme';
+const queryClient=new QueryClient({defaultOptions:{queries:{staleTime:60000,gcTime:300000,retry:1}}});
+onlineManager.setEventListener(setOnline=>NetInfo.addEventListener(state=>setOnline(state.isConnected!==false&&state.isInternetReachable!==false)));
 const logo=require('./assets/icon.png');
 const cityGroups=[{title:'Общение и город',keys:['communities','events','ideas']},{title:'Работа и покупки',keys:['market','jobs','business']},{title:'Помощь и справочник',keys:['places','help','lost']}] as const;
 const themeKey='konsta.theme.preference';
-export default function App(){return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><CityApp/></SafeAreaProvider></GestureHandlerRootView>;}
+export default function App(){return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><QueryClientProvider client={queryClient}><CityApp/></QueryClientProvider></SafeAreaProvider></GestureHandlerRootView>;}
 function CityApp(){
  const sys=useColorScheme(),[theme,setTheme]=useState<ThemePreference>('system'),[themeLoaded,setThemeLoaded]=useState(false),[accent,setAccent]=useState('');
  useEffect(()=>{let alive=true;void SecureStore.getItemAsync('konsta.accent').then(v=>{if(alive&&validAccent(v))setAccent(v);}).catch(()=>{});return()=>{alive=false;};},[]);
