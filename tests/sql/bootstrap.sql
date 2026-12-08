@@ -12,3 +12,5 @@ create table storage.objects(id bigint generated always as identity primary key,
 alter table storage.objects enable row level security;
 grant select,insert,update,delete on storage.objects to authenticated;
 grant usage,select on all sequences in schema storage to authenticated;
+
+create table auth.sessions(id uuid primary key,user_id uuid references auth.users on delete cascade,created_at timestamptz default now(),updated_at timestamptz default now());
