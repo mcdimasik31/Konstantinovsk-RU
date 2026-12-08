@@ -3,9 +3,9 @@ begin;
 insert into auth.users(id) values ('00000000-0000-0000-0000-000000000141'),('00000000-0000-0000-0000-000000000142'),('00000000-0000-0000-0000-000000000143');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000141',true);
-insert into public.kr_profiles(id,display_name,username,bio) values(auth.uid(),'First 141','first141','');
+insert into public.kr_profiles(id,display_name,username,bio,discoverable) values(auth.uid(),'First 141','first141','',true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000142',true);
-insert into public.kr_profiles(id,display_name,username,bio) values(auth.uid(),'Second 142','second142','');
+insert into public.kr_profiles(id,display_name,username,bio,discoverable) values(auth.uid(),'Second 142','second142','',true);
 select public.kr_social_action('00000000-0000-0000-0000-000000000141','request_friend');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000141',true);
 select public.kr_social_action('00000000-0000-0000-0000-000000000142','accept_friend');
@@ -30,7 +30,7 @@ do $test$ begin
  if exists(select 1 from public.kr_chat_messages(current_setting('test.cid')::uuid,null)) then raise exception 'deleted message remained';end if;
 end $test$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000143',true);
-insert into public.kr_profiles(id,display_name,username,bio) values(auth.uid(),'Third 143','third143','');
+insert into public.kr_profiles(id,display_name,username,bio,discoverable) values(auth.uid(),'Third 143','third143','',true);
 do $test$ begin
  begin perform public.kr_chat_hide_for_me(current_setting('test.mid')::uuid);raise exception 'outsider hide';exception when insufficient_privilege then null;end;
 end $test$;
