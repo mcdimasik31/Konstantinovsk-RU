@@ -814,11 +814,11 @@ begin
  perform public.kr_admin_log(case when approve then 'verify' else 'reject_verification' end,target_id::text,'');
 end $$;
 create or replace function public.kr_verification_queue()
-returns table(id uuid,display_name text,username text,reason text) language sql stable security definer set search_path='' as $
+returns table(id uuid,display_name text,username text,reason text) language sql stable security definer set search_path='' as $$
  select p.id,p.display_name,p.username,v.reason from public.kr_verification v join public.kr_profiles p on p.id=v.user_id
  where v.state='pending' and p.id<>public.kr_active_uid() and public.kr_admin_rank(public.kr_active_uid())>=2 and public.kr_admin_rank(p.id)<public.kr_admin_rank(public.kr_active_uid())
  order by v.updated_at limit 50
-$;
+$$;
 revoke all on function public.kr_admin_rank(uuid),public.kr_admin_require(integer),public.kr_admin_log(text,text,text),public.kr_account_status(),public.kr_admin_users(text,integer),public.kr_admin_user_action(uuid,text,text,integer),public.kr_admin_reports(integer),public.kr_admin_resolve(text,uuid,uuid,text,text),public.kr_admin_content(text,text,integer),public.kr_admin_hide(text,uuid,text),public.kr_admin_stats(),public.kr_admin_history(integer),public.kr_admin_announce(text,text),public.kr_admin_retract(uuid),public.kr_announcements() from public,anon,authenticated;
 grant execute on function public.kr_account_status(),public.kr_admin_users(text,integer),public.kr_admin_user_action(uuid,text,text,integer),public.kr_admin_reports(integer),public.kr_admin_resolve(text,uuid,uuid,text,text),public.kr_admin_content(text,text,integer),public.kr_admin_hide(text,uuid,text),public.kr_admin_stats(),public.kr_admin_history(integer),public.kr_admin_announce(text,text),public.kr_admin_retract(uuid),public.kr_announcements() to authenticated;
 commit;
