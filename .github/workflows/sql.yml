@@ -23,6 +23,6 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for f in tests/sql/bootstrap.sql backend/001_accounts.sql backend/002_profiles_pro.sql tests/sql/profiles.sql; do
+          for f in tests/sql/bootstrap.sql backend/001_accounts.sql backend/002_profiles_pro.sql backend/003_publications_pro.sql tests/sql/profiles.sql tests/sql/publications.sql; do
             docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$f"
           done
