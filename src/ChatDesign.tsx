@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react';
-import {Image,View,ActivityIndicator} from 'react-native';
+import {AppState,Image,View,ActivityIndicator} from 'react-native';
 import {Text,TextInput} from './Typography';
 import {supabase} from './backend';
 import {Avatar,ProButton} from './DesignUI';
@@ -12,7 +12,7 @@ export type ChatDesign={id:string;description:string;rules:string;handle:string|
 const bucket='kr-chat-design';
 export function ChatPicture({c,id,name,design,cover=false,size=52}:{c:Colors;id:string;name:string;design?:ChatDesign;cover?:boolean;size?:number}){
  const enabled=cover?design?.cover:design?.avatar,kind=cover?'cover':'avatar',[url,setUrl]=useState('');
- useEffect(()=>{setUrl('');if(!enabled||!supabase)return;let alive=true;const client=supabase;void client.storage.from(bucket).createSignedUrl(id+'/'+kind+'.jpg',120).then(({data,error})=>{if(alive&&!error)setUrl(data?.signedUrl||'');});return()=>{alive=false;};},[id,kind,enabled,design?.revision]);
+ useEffect(()=>{setUrl('');if(!enabled||!supabase)return;let alive=true;const client=supabase;const load=()=>{if(AppState.currentState!=='active')return;void client.storage.from(bucket).createSignedUrl(id+'/'+kind+'.jpg',120).then(({data,error})=>{if(alive)setUrl(error?'':data?.signedUrl||'');}).catch(()=>{if(alive)setUrl('');});};load();const timer=setInterval(load,100000);return()=>{alive=false;clearInterval(timer);};},[id,kind,enabled,design?.revision]);
  return url?<Image source={{uri:url,cache:'reload'}} onError={()=>setUrl('')} style={cover?{width:'100%',height:140,borderRadius:24}:{width:size,height:size,borderRadius:size/2}}/>:cover?null:<Avatar c={c} name={name} size={size}/>;
 }
 export function ChatDesignPanel({c,id,title,design,onClose,onSaved}:{c:Colors;id:string;title:string;design?:ChatDesign;onClose:()=>void;onSaved:()=>Promise<void>}){
