@@ -1,0 +1,38 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {Animated,Image,Modal,PanResponder,Platform,Pressable,ScrollView,StyleSheet,Text,Vibration,View} from 'react-native';
+import type {Colors} from './designTheme';
+import type {IconName} from './Icons';
+import {Icon} from './Icons';
+import {useReducedMotion,ProButton} from './DesignUI';
+import {horizontalIntent,replySwipe} from './experienceLogic';
+import {SafeAreaView} from 'react-native-safe-area-context';
+export type MenuAction={label:string;icon:IconName;onPress:()=>void;danger?:boolean};
+export function tactile(){if(Platform.OS==='android')Vibration.vibrate(12);}
+export function ContextActions({c,items,disabled=false,open:controlled,onOpenChange}:{c:Colors;items:MenuAction[];disabled?:boolean;open?:boolean;onOpenChange?:(v:boolean)=>void}){
+ const [local,setLocal]=useState(false),open=controlled??local;
+ const set=(v:boolean)=>{if(onOpenChange)onOpenChange(v);else setLocal(v);};
+ if(!items.length)return null;
+ return <View style={{gap:6}}><Pressable accessibilityRole="button" accessibilityLabel="Дополнительные действия" accessibilityState={{expanded:open,disabled}} disabled={disabled} onPress={()=>set(!open)} style={({pressed})=>[s.more,{alignSelf:'flex-end',backgroundColor:pressed?c.soft:'transparent'}]}><Icon name="more" size={23} color={c.muted}/></Pressable>
+ {open&&<View style={[s.menu,{borderColor:c.line,backgroundColor:c.card}]}>{items.map((a,i)=><Pressable key={a.label} accessibilityRole="button" disabled={disabled} onPress={()=>{set(false);a.onPress();}} style={({pressed})=>[s.menuRow,{borderColor:c.line,borderBottomWidth:i===items.length-1?0:StyleSheet.hairlineWidth,backgroundColor:pressed?c.soft:c.card}]}><Icon name={a.icon} color={a.danger?(c.dark?'#FFB0B0':'#A12828'):c.text} size={19}/><Text style={{flex:1,color:a.danger?(c.dark?'#FFB0B0':'#A12828'):c.text,fontSize:14,fontWeight:'600'}}>{a.label}</Text></Pressable>)}</View>}</View>;
+}
+export function Sheet({c,title,open,onClose,children}:{c:Colors;title:string;open:boolean;onClose:()=>void;children:React.ReactNode}){
+ const reduced=useReducedMotion();
+ return <Modal visible={open} transparent animationType={reduced?'none':'slide'} onRequestClose={onClose}><View style={s.overlay}><Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Закрыть окно"/><SafeAreaView edges={['bottom']} style={[s.sheet,{backgroundColor:c.card,borderColor:c.line}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text accessibilityRole="header" style={{flex:1,color:c.text,fontSize:22,fontWeight:'800'}}>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={s.more}><Icon name="close" color={c.text}/></Pressable></View><ScrollView style={{maxHeight:480}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:12}}>{children}</ScrollView></SafeAreaView></View></Modal>;
+}
+export function PhotoViewer({url,c,open,onClose}:{url:string;c:Colors;open:boolean;onClose:()=>void}){
+ const reduced=useReducedMotion();
+ return <Modal visible={open&&!!url} animationType={reduced?'none':'fade'} onRequestClose={onClose}><SafeAreaView style={{flex:1,backgroundColor:'#080808'}}><View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:14}}><Text style={{color:'#FFFFFF',flex:1,fontSize:16,fontWeight:'700'}}>Фотография</Text><Pressable accessibilityRole="button" accessibilityLabel="Закрыть фотографию" onPress={onClose} style={s.more}><Icon name="close" color="#FFFFFF"/></Pressable></View><Image source={{uri:url,cache:'reload'}} resizeMode="contain" style={{flex:1,width:'100%'}} onError={onClose}/></SafeAreaView></Modal>;
+}
+export function SwipeReply({children,disabled,onReply}:{children:React.ReactNode;disabled:boolean;onReply:()=>void}){
+ const reduced=useReducedMotion(),x=useRef(new Animated.Value(0)).current,callback=useRef(onReply),blocked=useRef(disabled);
+ callback.current=onReply;blocked.current=disabled;
+ const gesture=useMemo(()=>PanResponder.create({
+ onMoveShouldSetPanResponderCapture:(_,g)=>!blocked.current&&horizontalIntent(g.dx,g.dy),
+ onPanResponderMove:(_,g)=>{if(!reduced)x.setValue(Math.min(72,Math.max(0,g.dx*.7)));},
+ onPanResponderRelease:(_,g)=>{x.setValue(0);if(!blocked.current&&replySwipe(g.dx,g.dy)){tactile();callback.current();}},
+ onPanResponderTerminate:()=>x.setValue(0),
+ onPanResponderTerminationRequest:()=>true
+ }),[x,reduced]);
+ return <Animated.View {...gesture.panHandlers} style={{transform:[{translateX:x}]}}>{children}</Animated.View>;
+}
+const s=StyleSheet.create({more:{width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:14},menu:{borderWidth:StyleSheet.hairlineWidth,borderRadius:16,overflow:'hidden'},menuRow:{flexDirection:'row',alignItems:'center',gap:10,minHeight:48,paddingHorizontal:12,paddingVertical:9},overlay:{flex:1,backgroundColor:'#0009',justifyContent:'flex-end'},sheet:{borderTopLeftRadius:28,borderTopRightRadius:28,borderWidth:1,padding:18,gap:12}});

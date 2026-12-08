@@ -2,13 +2,16 @@
   "expo": {
     "name": "КОНСТАНТИНОВСК.RU",
     "slug": "konstantinovsk-ru",
-    "version": "0.9.7",
+    "version": "0.9.8",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "ru.konstantinovsk.social",
-      "versionCode": 1
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.VIBRATE"
+      ]
     },
     "plugins": [
       [

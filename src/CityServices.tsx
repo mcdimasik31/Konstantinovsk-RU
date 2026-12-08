@@ -8,6 +8,8 @@ import {categories,hasPrice,parsePrice,validDraft,cityMediaKey} from './cityLogi
 import type {CityCategory,CityDraft} from './cityLogic';
 import type {Colors} from './designTheme';
 import {CategoryGroup,CategoryRow,FilterStrip} from './CategoryUI';
+import {ContextActions,Sheet,PhotoViewer} from './ExperienceUI';
+import type {MenuAction} from './ExperienceUI';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Entry={id:string;author_id:string;author_name:string;username:string;category:CityCategory;subtype:string;title:string;description:string;price:number|null;address:string;event_date:string|null;contact:string;photo:boolean;state:string;created_at:string;saved:boolean;supported:boolean;support_count:number};
 type Section='all'|'mine'|'saved';
@@ -15,9 +17,9 @@ type Sort='new'|'price_low'|'price_high'|'date';
 export const cityCategories:[...{key:CityCategory|'communities';symbol:string;name:string;desc:string}[]]=[...(Object.keys(categories) as CityCategory[]).map(key=>({key,...categories[key]})),{key:'communities',symbol:'☷',name:'Сообщества',desc:'Группы по интересам'}];
 const bucket='kr-city-media';
 function Photo({entry,c,revision}:{entry:Entry;c:Colors;revision:number}){
- const [url,setUrl]=useState('');
+ const [url,setUrl]=useState(''),[viewer,setViewer]=useState(false);
  useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const {data,error}=await supabase.storage.from(bucket).createSignedUrl(cityMediaKey(entry.author_id,entry.id),60);if(alive)setUrl(error?'':data?.signedUrl||'');};void load().catch(()=>{});const timer=setInterval(()=>void load().catch(()=>{}),45000);return()=>{alive=false;clearInterval(timer);};},[entry.id,entry.author_id,revision]);
- return url?<Image source={{uri:url,cache:'reload'}} resizeMode="contain" onError={()=>setUrl('')} style={[s.photo,{backgroundColor:c.line}]}/>:null;
+ return url?<><Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><Image source={{uri:url,cache:'reload'}} resizeMode="contain" onError={()=>setUrl('')} style={[s.photo,{backgroundColor:c.line}]}/></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></>:null;
 }
 export function CityServices({category,colors:c,onProfile}:{category:CityCategory;colors:Colors;onProfile:()=>void}){
  const [uid,setUid]=useState<string|null>(null),[loading,setLoading]=useState(!!supabase);
@@ -28,7 +30,7 @@ export function CityServices({category,colors:c,onProfile}:{category:CityCategor
 }
 function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors}){
  const client=supabase!,meta=categories[category],empty=():CityDraft=>({title:'',description:'',subtype:Object.keys(meta.types)[0],price:'',address:'',date:'',contact:''});
- const [section,setSection]=useState<Section>('all'),[query,setQuery]=useState(''),[sub,setSub]=useState(''),[sort,setSort]=useState<Sort>('new'),[rows,setRows]=useState<Entry[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[form,setForm]=useState<CityDraft|null>(null),[edit,setEdit]=useState<Entry|null>(null),[photo,setPhoto]=useState<ImagePicker.ImagePickerAsset|null>(null),[dropPhoto,setDropPhoto]=useState(false),[report,setReport]=useState<Entry|null>(null),[reason,setReason]=useState(''),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [section,setSection]=useState<Section>('all'),[query,setQuery]=useState(''),[sub,setSub]=useState(''),[sort,setSort]=useState<Sort>('new'),[rows,setRows]=useState<Entry[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[form,setForm]=useState<CityDraft|null>(null),[edit,setEdit]=useState<Entry|null>(null),[photo,setPhoto]=useState<ImagePicker.ImagePickerAsset|null>(null),[dropPhoto,setDropPhoto]=useState(false),[report,setReport]=useState<Entry|null>(null),[reason,setReason]=useState(''),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[filters,setFilters]=useState(false),[filterSub,setFilterSub]=useState(''),[filterSort,setFilterSort]=useState<Sort>('new');
  const lock=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const call=async(name:string,args:Record<string,unknown>)=>{const {data,error:e}=await client.rpc(name,args);if(e)throw e;return data;};
@@ -69,12 +71,17 @@ function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors
  {button('Создать запись',()=>start(),true)}
  <FilterStrip c={c} disabled={busy} items={(['all','mine','saved'] as const).map((v,i)=>({key:v,label:['Все','Мои','Избранное'][i],selected:section===v,onPress:()=>{setSection(v);setRows([]);void run(()=>load(v));}}))}/>
  {input('Поиск по названию, описанию или адресу',query,setQuery,100)}{button('Найти / обновить',()=>void run(()=>load()))}
- <CategoryGroup c={c} title="Категории">{[['','Все типы'],...Object.entries(meta.types)].map(([v,label],i,a)=><CategoryRow key={v} c={c} icon={category} label={label} selected={sub===v} last={i===a.length-1} disabled={busy} onPress={()=>{setSub(v);setRows([]);void run(()=>load(section,query,v));}}/>)}</CategoryGroup>
- <View style={s.row}>{button('Новые',()=>{setSort('new');void run(()=>load(section,query,sub,'new'));},sort==='new')}{hasPrice(category)&&button('Сначала дешевле',()=>{setSort('price_low');void run(()=>load(section,query,sub,'price_low'));},sort==='price_low')}{hasPrice(category)&&button('Сначала дороже',()=>{setSort('price_high');void run(()=>load(section,query,sub,'price_high'));},sort==='price_high')}{category==='events'&&button('По дате события',()=>{setSort('date');void run(()=>load(section,query,sub,'date'));},sort==='date')}</View>
+ <ProButton c={c} icon="filter" label={'Фильтры'+(sub||sort!=='new'?' · выбраны':'')} disabled={busy} onPress={()=>{setFilterSub(sub);setFilterSort(sort);setFilters(true);}}/>
+ <Sheet c={c} title="Фильтры и сортировка" open={filters} onClose={()=>setFilters(false)}>
+ <CategoryGroup c={c} title="Категории">{[['','Все типы'],...Object.entries(meta.types)].map(([v,label],i,a)=><CategoryRow key={v} c={c} icon={category} label={label} selected={filterSub===v} last={i===a.length-1} onPress={()=>setFilterSub(v)}/>)}</CategoryGroup>
+ <CategoryGroup c={c} title="Сортировка">{([{key:'new',label:'Новые'},...(hasPrice(category)?[{key:'price_low',label:'Сначала дешевле'},{key:'price_high',label:'Сначала дороже'}]:[]),...(category==='events'?[{key:'date',label:'По дате события'}]:[])] as {key:Sort;label:string}[]).map((v,i,a)=><CategoryRow key={v.key} c={c} icon="filter" label={v.label} selected={filterSort===v.key} last={i===a.length-1} onPress={()=>setFilterSort(v.key)}/>)}</CategoryGroup>
+ <ProButton c={c} label="Применить" primary disabled={busy} onPress={()=>{setFilters(false);setSub(filterSub);setSort(filterSort);setRows([]);void run(()=>load(section,query,filterSub,filterSort));}}/>
+ <ProButton c={c} label="Сбросить фильтры" onPress={()=>{setFilterSub('');setFilterSort('new');}}/>
+ </Sheet>
  {rows.map(v=><View key={v.id} style={card}>{text((meta.types[v.subtype]||v.subtype)+' · '+(v.state==='draft'?'Черновик':v.state==='closed'?'Закрыто':'Активно'),true)}{heading(v.title)}{v.photo&&<Photo entry={v} c={c} revision={revision}/>}
  {v.price!==null&&heading(Number(v.price).toLocaleString('ru-RU')+' ₽')}{text(v.description)}{!!v.event_date&&text('Дата: '+v.event_date)}{!!v.address&&text('Адрес: '+v.address)}{!!v.contact&&text('Связь: '+v.contact)}{text(v.author_name+' @'+v.username,true)}
- {v.state==='active'&&<View style={s.row}>{button(v.saved?'В избранном':'В избранное',()=>action(v,v.saved?'unsave':'save'),v.saved)}{category==='ideas'&&button((v.supported?'✓ ':'')+'Поддержать · '+v.support_count,()=>action(v,v.supported?'unsupport':'support'),v.supported)}{v.author_id!==uid&&button('Жалоба',()=>{setReason('');setReport(v);})}</View>}
- {v.author_id===uid&&<View style={s.row}>{button('Изменить',()=>start(v))}{v.state==='active'&&button('Закрыть',()=>action(v,'close'))}{v.state==='closed'&&button('Возобновить',()=>action(v,'reopen'))}{v.state==='draft'&&button('Продолжить',()=>start(v),true)}{button('Удалить',()=>confirm(v))}</View>}
+ {v.state==='active'&&<View style={s.row}>{button(v.saved?'В избранном':'В избранное',()=>action(v,v.saved?'unsave':'save'),v.saved)}{category==='ideas'&&button((v.supported?'✓ ':'')+'Поддержать · '+v.support_count,()=>action(v,v.supported?'unsupport':'support'),v.supported)}</View>}
+ {v.state==='draft'&&v.author_id===uid&&button('Продолжить',()=>start(v),true)}<ContextActions c={c} disabled={busy} items={v.author_id===uid?[{label:'Изменить',icon:'edit',onPress:()=>start(v)},...(v.state==='active'?[{label:'Закрыть запись',icon:'close',onPress:()=>action(v,'close')} as MenuAction]:v.state==='closed'?[{label:'Возобновить',icon:'refresh',onPress:()=>action(v,'reopen')} as MenuAction]:[]),{label:'Удалить',icon:'trash',danger:true,onPress:()=>confirm(v)}]:v.state==='active'?[{label:'Жалоба',icon:'flag',onPress:()=>{setReason('');setReport(v);}}]:[]}/>
  </View>)}{!rows.length&&!busy&&<EmptyState c={c} icon={category} title="Записи не найдены" description="Измени фильтры или добавь новую запись."/>}{more&&button('Загрузить ещё',()=>void run(()=>load(section,query,sub,sort,page+30)))}
  </>}
  </View>;

@@ -8,6 +8,9 @@ import {decode} from 'base64-arraybuffer';
 import {supabase} from './backend';
 import {isNetworkError} from './technicalLogic';
 import {FilterStrip} from './CategoryUI';
+import {ContextActions,PhotoViewer,tactile} from './ExperienceUI';
+import type {MenuAction} from './ExperienceUI';
+import {longText} from './experienceLogic';
 import {audienceLabels,parsePoll,validPoll,validPost,mediaKey,validComment,validMediaSize,maxMediaBytes,textParts} from './publicationLogic';
 import type {Audience,MediaKind} from './publicationLogic';
 import type {Colors} from './designTheme';
@@ -20,13 +23,13 @@ const empty:Draft={body:'',audience:'members',poll:'',asset:null,editing:null,or
 const sections:[Section,string][]=[['all','Все'],['following','Подписки'],['mine','Мои'],['saved','Сохранённые']];
 const bucket='kr-post-media';
 function kindOf(a:ImagePicker.ImagePickerAsset|null):MediaKind{return a?(a.type==='video'?'video':'image'):'none';}
-function Rich({value,c}:{value:string;c:Colors}){return <Text style={{color:c.text,fontSize:16,lineHeight:24}}>{textParts(value).map((p,i)=><Text key={i} style={{fontWeight:p.bold?'700':'400'}}>{p.text}</Text>)}</Text>;}
+function Rich({value,c}:{value:string;c:Colors}){const [expanded,setExpanded]=useState(false);const lengthy=longText(value);return <View style={{gap:5}}><Text numberOfLines={lengthy&&!expanded?6:undefined} style={{color:c.text,fontSize:16,lineHeight:24}}>{textParts(value).map((p,i)=><Text key={i} style={{fontWeight:p.bold?'700':'400'}}>{p.text}</Text>)}</Text>{lengthy&&<Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} hitSlop={8}><Text style={{color:c.muted,fontWeight:'700',paddingVertical:6}}>{expanded?'Свернуть':'Читать полностью'}</Text></Pressable>}</View>;}
 function Movie({url}:{url:string}){const player=useVideoPlayer(url);return <VideoView player={player} nativeControls fullscreenOptions={{enable:true}} style={s.media} contentFit="contain"/>;}
 function Attachment({entry,c}:{entry:Entry;c:Colors}){
- const [url,setUrl]=useState(''),[loading,setLoading]=useState(false),[error,setError]=useState(false);
+ const [url,setUrl]=useState(''),[viewer,setViewer]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(false);
  const load=async()=>{if(!supabase||loading)return;setLoading(true);setError(false);try{const {data,error:e}=await supabase.storage.from(bucket).createSignedUrl(entry.media_key,120);if(e||!data?.signedUrl)throw e||Error('media');setUrl(data.signedUrl);}catch{setError(true);setUrl('');}finally{setLoading(false);}};
- return <View style={{gap:6}}>{url?(entry.media==='image'?<Image source={{uri:url,cache:'reload'}} resizeMode="contain" style={s.media} onError={()=>{setUrl('');setError(true);}}/>:<Movie url={url}/>):null}
- <Pressable onPress={()=>url?setUrl(''):void load()} disabled={loading} style={[s.button,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'600'}}>{loading?'Загрузка…':url?'Закрыть вложение':error?'Повторить загрузку':entry.media==='image'?'Открыть фотографию':'Смотреть видео'}</Text></Pressable></View>;
+ return <View style={{gap:6}}>{url?(entry.media==='image'?<Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><Image source={{uri:url,cache:'reload'}} resizeMode="contain" style={s.media} onError={()=>{setUrl('');setError(true);}}/></Pressable>:<Movie url={url}/>):null}
+ <Pressable onPress={()=>url?setUrl(''):void load()} disabled={loading} style={[s.button,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'600'}}>{loading?'Загрузка…':url?'Закрыть вложение':error?'Повторить загрузку':entry.media==='image'?'Открыть фотографию':'Смотреть видео'}</Text></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></View>;
 }
 export function FeedPro({colors:c,visible,composeRequest,searchRequest,onProfile}:{colors:Colors;visible:boolean;composeRequest:number;searchRequest:number;onProfile:()=>void}){
  const client=supabase;
@@ -79,9 +82,9 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,onProfile
  {!!p.original_id&&<View style={[s.card,{borderColor:c.line}]}>{text('Репост · '+(p.original_author||''),true)}<Rich value={p.original_body||'Медиа или опрос в исходной записи'} c={c}/></View>}
  {p.media!=='none'&&<Attachment entry={p} c={c}/>}
  {!!p.poll.length&&<View style={{gap:6}}>{text('Опрос · '+p.votes.reduce((a,b)=>a+Number(b),0)+' голосов',true)}{p.poll.map((opt,i)=><View key={i}>{button((p.my_vote===i+1?'✓ ':'')+opt+' · '+(p.votes[i]||0),()=>act(p,'vote',String(i+1)),p.my_vote===i+1)}</View>)}</View>}
- <View style={s.row}>{text('Реакции: '+p.reactions,true)}{(['like','love','fire'] as const).map((k,i)=><View key={k}>{button(['👍','♥','🔥'][i],()=>act(p,p.my_reaction===k?'unreact':'react',k),p.my_reaction===k)}</View>)}</View>
+ <View style={s.row}>{text('Реакции: '+p.reactions,true)}{(['like','love','fire'] as const).map((k,i)=><View key={k}>{button(['👍','♥','🔥'][i],()=>{tactile();act(p,p.my_reaction===k?'unreact':'react',k);},p.my_reaction===k)}</View>)}</View>
  <View style={s.row}>{button('Комментарии '+p.comments,()=>openComments(p))}{button(p.saved?'Сохранено':'Сохранить',()=>act(p,p.saved?'unsave':'save'),p.saved)}</View>
- <View style={s.row}>{!p.original_id&&p.audience==='members'&&button('Репост',()=>setDraft({...empty,original:p}))}{p.author_id===uid?<>{button('Изменить',()=>setDraft({...empty,body:p.body,audience:p.audience,editing:p}))}{button('Удалить',()=>remove(p))}</>:button('Жалоба',()=>{setReport(p);setReason('');})}</View>
+ <ContextActions c={c} disabled={busy} items={[...(!p.original_id&&p.audience==='members'?[{label:'Репост',icon:'reply',onPress:()=>setDraft({...empty,original:p})} as MenuAction]:[]),...(p.author_id===uid?[{label:'Изменить',icon:'edit',onPress:()=>setDraft({...empty,body:p.body,audience:p.audience,editing:p})},{label:'Удалить',icon:'trash',danger:true,onPress:()=>remove(p)}] as MenuAction[]:[{label:'Жалоба',icon:'flag',onPress:()=>{setReport(p);setReason('');}}] as MenuAction[])]}/>
  </View>)}
  {more&&button('Загрузить ещё',()=>void run(()=>load(section,query,offset+20)))}
  <Modal visible={!!draft} animationType="slide" onRequestClose={()=>{if(!busy)setDraft(null);}}><View style={[s.modal,{backgroundColor:c.bg}]}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:12}}>

@@ -40,7 +40,10 @@ const paths={
  ban:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM5 5l14 14',
  info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 11v6M12 7h.01',
  helpCircle:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3M12 18h.01',
- logout:'M10 3H4v18h6M10 12h11m-4-4 4 4-4 4'
+ logout:'M10 3H4v18h6M10 12h11m-4-4 4 4-4 4',
+ more:'M5 12h.01M12 12h.01M19 12h.01',
+ filter:'M4 6h16M7 12h10M10 18h4',
+ heart: 'M20.8 4.8a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.4a5.5 5.5 0 0 0 0-7.8Z'
 } as const;
 export type IconName=keyof typeof paths;
 const filledPaths:Partial<Record<IconName,string>>={home:'M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z',grid:paths.grid,market:'M7 8V6a5 5 0 0 1 10 0v2h3l2 13H2L4 8zm2 0h6V6a3 3 0 0 0-6 0z',chat:paths.chat,user:'M12 11a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM3 21v-2a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v2z'};
