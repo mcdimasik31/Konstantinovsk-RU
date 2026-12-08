@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {hsvHex,accentColors,darkColors,validAccent} from '../src/designTheme.ts';
+test('RGB color',()=>{assert.equal(hsvHex(0,1,1),'#ff0000');assert.equal(hsvHex(120,1,1),'#00ff00');assert.equal(hsvHex(240,1,1),'#0000ff');assert.equal(accentColors(darkColors,'#ffffff').inverse,'#000000');assert.equal(accentColors(darkColors,'#000000').inverse,'#FFFFFF');assert.equal(validAccent('#abc'),false);});
