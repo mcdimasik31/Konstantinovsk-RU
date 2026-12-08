@@ -1,9 +1,10 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Image,Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {Alert,Image,Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import Animated,{useSharedValue,useAnimatedStyle,withSpring,FadeInDown,ReduceMotion} from 'react-native-reanimated';
 import {Gesture,GestureDetector,GestureHandlerRootView} from 'react-native-gesture-handler';
 import {scheduleOnRN} from 'react-native-worklets';
 import {MotionPress} from './MotionUI';
+import {saveCityPhoto} from './saveCityPhoto';
 import BottomSheet,{BottomSheetScrollView} from '@gorhom/bottom-sheet';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -31,9 +32,13 @@ export function Sheet({c,title,open,onClose,children,gesture=false}:{c:Colors;ti
  if(gesture)return <Modal visible={open} transparent animationType="none" onRequestClose={onClose}>{open&&<GestureHandlerRootView style={s.overlay}><Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Закрыть окно"/><BottomSheet index={0} snapPoints={points} enableDynamicSizing={false} enablePanDownToClose onClose={onClose} animateOnMount={!reduced} overrideReduceMotion={ReduceMotion.System} topInset={insets.top} backgroundStyle={{backgroundColor:c.card,borderRadius:28}} handleIndicatorStyle={{backgroundColor:c.muted}}><BottomSheetScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingTop:6,paddingBottom:insets.bottom+18,gap:12}}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text accessibilityRole="header" style={{flex:1,color:c.text,fontSize:22,fontWeight:'800'}}>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={s.more}><Icon name="close" color={c.text}/></Pressable></View>{children}</BottomSheetScrollView></BottomSheet></GestureHandlerRootView>}</Modal>;
  return <Modal visible={open} transparent animationType="none" onRequestClose={onClose}>{open&&<GestureHandlerRootView style={s.overlay}><Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Закрыть окно"/><Animated.View entering={reduced?undefined:FadeInDown.duration(motion.sheet)} style={{width:'100%'}}><SafeAreaView edges={['bottom']} style={[s.sheet,{backgroundColor:c.card,borderColor:c.line}]}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Text accessibilityRole="header" style={{flex:1,color:c.text,fontSize:22,fontWeight:'800'}}>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={s.more}><Icon name="close" color={c.text}/></Pressable></View><ScrollView style={{maxHeight:480}} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:12}}>{children}</ScrollView></SafeAreaView></Animated.View></GestureHandlerRootView>}</Modal>;
 }
-export function PhotoViewer({url,c,open,onClose}:{url:string;c:Colors;open:boolean;onClose:()=>void}){
- const reduced=useReducedMotion();
- return <Modal visible={open&&!!url} animationType={reduced?'none':'fade'} onRequestClose={onClose}><SafeAreaView style={{flex:1,backgroundColor:'#080808'}}><View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:14}}><Text style={{color:'#FFFFFF',flex:1,fontSize:16,fontWeight:'700'}}>Фотография</Text><Pressable accessibilityRole="button" accessibilityLabel="Закрыть фотографию" onPress={onClose} style={s.more}><Icon name="close" color="#FFFFFF"/></Pressable></View><Image source={{uri:url,cache:'reload'}} resizeMode="contain" style={{flex:1,width:'100%'}} onError={onClose}/></SafeAreaView></Modal>;
+export function PhotoViewer({url,c,open,onClose,allowSave=false}:{url:string;c:Colors;open:boolean;onClose:()=>void;allowSave?:boolean}){
+ const reduced=useReducedMotion(),[saving,setSaving]=useState(false),saveLock=useRef(false),activeUrl=useRef('');
+ activeUrl.current=open&&allowSave?url:'';
+ useEffect(()=>()=>{activeUrl.current='';},[]);
+ const save=async()=>{if(saveLock.current||!activeUrl.current)return;saveLock.current=true;setSaving(true);const current=url;try{if(await saveCityPhoto(current,()=>activeUrl.current===current)&&activeUrl.current===current)Alert.alert('Фото сохранено','Фотография добавлена в галерею устройства.');}catch{if(activeUrl.current===current)Alert.alert('Не удалось сохранить','Проверьте разрешения и повторно откройте фотографию.');}finally{saveLock.current=false;if(activeUrl.current===current)setSaving(false);}};
+ useEffect(()=>{if(!open)setSaving(false);},[open]);
+ return <Modal visible={open&&!!url} animationType={reduced?'none':'fade'} onRequestClose={onClose}><SafeAreaView style={{flex:1,backgroundColor:'#080808'}}><View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:14}}><Text style={{color:'#FFFFFF',flex:1,fontSize:16,fontWeight:'700'}}>Фотография</Text>{allowSave&&<Pressable accessibilityRole="button" accessibilityLabel="Сохранить фотографию" disabled={saving} onPress={()=>void save()} style={{padding:12}}><Text style={{color:'#FFF'}}>{saving?'Сохранение…':'Сохранить'}</Text></Pressable>}<Pressable accessibilityRole="button" accessibilityLabel="Закрыть фотографию" onPress={onClose} style={s.more}><Icon name="close" color="#FFFFFF"/></Pressable></View><Image source={{uri:url,cache:'reload'}} resizeMode="contain" style={{flex:1,width:'100%'}} onError={onClose}/></SafeAreaView></Modal>;
 }
 export function SwipeReply({children,disabled,onReply}:{children:React.ReactNode;disabled:boolean;onReply:()=>void}){
  const reduced=useReducedMotion(),x=useSharedValue(0),callback=useRef(onReply);callback.current=onReply;
