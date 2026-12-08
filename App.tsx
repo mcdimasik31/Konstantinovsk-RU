@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Animated,BackHandler,Image,Linking,Modal,Pressable,RefreshControl,ScrollView,StatusBar,StyleSheet,useColorScheme,View} from 'react-native';
 import {Text} from './src/Typography';
+import {DeviceLockGate} from './src/DeviceLock';
 import LottieView from 'lottie-react-native';
 import NetInfo from '@react-native-community/netinfo';
 import {useNetworkStore,useOffline} from './src/networkStore';
@@ -49,7 +50,7 @@ function CityApp(){
  const changed=useRef(false),write=useRef(Promise.resolve());
  useEffect(()=>{let alive=true;SecureStore.getItemAsync(themeKey).then(v=>{if(alive&&!changed.current&&isTheme(v))setTheme(v);}).catch(()=>{}).finally(()=>{if(alive)setThemeLoaded(true);});return()=>{alive=false;};},[]);
  const c=accentColors(resolveTheme(theme,sys),accent);
- return <ToastProvider c={c}><CityShell c={c} theme={theme} themeLoaded={themeLoaded} accent={accent} onAccent={v=>{setAccent(v);void SecureStore.setItemAsync('konsta.accent',v).catch(()=>{});}} onTheme={v=>{changed.current=true;setTheme(v);write.current=write.current.catch(()=>{}).then(()=>SecureStore.setItemAsync(themeKey,v)).catch(()=>{});}}/></ToastProvider>;
+ return <DeviceLockGate c={c}><ToastProvider c={c}><CityShell c={c} theme={theme} themeLoaded={themeLoaded} accent={accent} onAccent={v=>{setAccent(v);void SecureStore.setItemAsync('konsta.accent',v).catch(()=>{});}} onTheme={v=>{changed.current=true;setTheme(v);write.current=write.current.catch(()=>{}).then(()=>SecureStore.setItemAsync(themeKey,v)).catch(()=>{});}}/></ToastProvider></DeviceLockGate>;
 }
 function CityShell({c,theme,themeLoaded,onTheme,accent,onAccent}:{c:Colors;theme:ThemePreference;themeLoaded:boolean;onTheme:(v:ThemePreference)=>void;accent:string;onAccent:(v:string)=>void}){
  const [tab,setTab]=useState<Tab>('Главная'),[communities,setCommunities]=useState(false),[cityService,setCityService]=useState<CityCategory|null>(null),[composeRequest,setComposeRequest]=useState(0),[searchRequest,setSearchRequest]=useState(0),[notice,setNotice]=useState(false),[splash,setSplash]=useState(true);
