@@ -8,6 +8,6 @@ export function ChatKeyboardLayout({children}:{children:React.ReactNode}){
  const measureRef=useRef(measure);measureRef.current=measure;
  const {height}=useWindowDimensions();
  useEffect(()=>{measureRef.current();},[height]);
- useEffect(()=>{alive.current=true;const show=Keyboard.addListener(Platform.OS==='ios'?'keyboardWillChangeFrame':'keyboardDidShow',e=>{top.current=e.endCoordinates.screenY;measureRef.current();});const hide=Keyboard.addListener(Platform.OS==='ios'?'keyboardWillHide':'keyboardDidHide',()=>{top.current=null;setInset(0);});return()=>{alive.current=false;show.remove();hide.remove();};},[]);
+ useEffect(()=>{alive.current=true;top.current=Keyboard.metrics()?.screenY??null;measureRef.current();const show=Keyboard.addListener(Platform.OS==='ios'?'keyboardWillChangeFrame':'keyboardDidShow',e=>{top.current=e.endCoordinates.screenY;measureRef.current();});const hide=Keyboard.addListener(Platform.OS==='ios'?'keyboardWillHide':'keyboardDidHide',()=>{top.current=null;setInset(0);});return()=>{alive.current=false;show.remove();hide.remove();};},[]);
  return <View ref={ref} collapsable={false} onLayout={()=>measureRef.current()} style={{flex:1}}><View style={{flex:1,paddingBottom:inset}}>{children}</View></View>;
 }
