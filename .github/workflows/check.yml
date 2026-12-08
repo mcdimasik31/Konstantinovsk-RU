@@ -19,3 +19,12 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run export:android
+
+  push-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/kr-push-worker/index.ts

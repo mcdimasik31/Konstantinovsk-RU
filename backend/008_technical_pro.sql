@@ -173,6 +173,8 @@ create or replace function public.kr_push_claim()
 returns table(job_id uuid,lease_id uuid,device_token text)
 language plpgsql security definer set search_path='' as $$
 begin
+ delete from public.kr_push_queue where done and created_at<now()-interval '7 days';
+ delete from public.kr_push_devices where updated_at<now()-interval '30 days';
  update public.kr_push_queue q set done=true where not q.done and (q.attempts>=5 or q.created_at<now()-interval '1 day');
  return query with eligible as (
  select q.id from public.kr_push_queue q join public.kr_notices n on n.id=q.notice_id join public.kr_push_devices d on d.id=q.device_id
