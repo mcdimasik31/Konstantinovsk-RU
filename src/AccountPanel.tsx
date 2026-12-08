@@ -6,7 +6,8 @@ import {explainAuth as explain} from './authErrors';
 import { AdminPro } from './AdminPro';
 import { ProfilePro } from './ProfilePro';
 import {normalizeEmail,normalizeUsername,validEmail,validPassword,validCode,validProfile} from './accountValidation';
-type Colors={bg:string;card:string;text:string;muted:string;line:string;accent:string;inverse:string};
+import type {Colors} from './designTheme';
+import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Mode='login'|'signup'|'confirm'|'forgot'|'recover'|'newPassword';
 type Profile={display_name:string;username:string;bio:string};
 const blank:Profile={display_name:'',username:'',bio:''};
@@ -42,22 +43,22 @@ export function AccountPanel({colors:c}:{colors:Colors}){
  const save=()=>perform(async()=>{if(!supabase||!uid||!profileReady||!validProfile(profile.display_name,profile.username,profile.bio))return;const next={display_name:profile.display_name.trim(),username:normalizeUsername(profile.username),bio:profile.bio.trim()};const {error}=await supabase.from('kr_profiles').upsert({id:uid,...next});if(error)throw error;setProfile(next);setEditing(false);setMessage('Профиль сохранён.');});
  const logout=()=>Alert.alert('Выход','Выйти из аккаунта на этом устройстве?',[{text:'Отмена',style:'cancel'},{text:'Выйти',onPress:()=>{void perform(async()=>{if(!supabase)return;const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;recovery.current=false;setSession(null);switchMode('login');});}}]);
  const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:21}}>{v}</Text>;
- const button=(label:string,action:()=>void,primary=false,disabled=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={action} style={[s.button,{backgroundColor:primary?c.accent:c.card,borderColor:c.line,opacity:busy||disabled?.45:1}]}><Text style={{color:primary?c.inverse:c.text,fontWeight:'700'}}>{label}</Text></Pressable>;
- const input=(label:string,value:string,change:(v:string)=>void,options:React.ComponentProps<typeof TextInput>={})=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={change} editable={!busy} style={[s.input,{color:c.text,borderColor:c.line}]} {...options}/>;
+ const button=(label:string,action:()=>void,primary=false,disabled=false)=><ProButton c={c} label={label} onPress={action} primary={primary} disabled={busy||disabled}/>;
+ const input=(label:string,value:string,change:(v:string)=>void,options:React.ComponentProps<typeof TextInput>={})=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={change} editable={!busy} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle}]} {...options}/>;
  const passwordMode=mode==='login'||mode==='signup'||mode==='newPassword', codeMode=mode==='confirm'||mode==='recover';
  const canSubmit=(mode==='newPassword'||validEmail(email))&&(!passwordMode||validPassword(password))&&(!codeMode||validCode(code));
  const labels:Record<Mode,string>={login:'Вход',signup:'Регистрация',confirm:'Подтверждение почты',forgot:'Восстановление пароля',recover:'Код восстановления',newPassword:'Новый пароль'};
  return <View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}>
- <Image source={logo} style={s.logo}/>
- {!supabase?<>{text('Гость')}{text('Аккаунты 1.0 подготовлены. Тестовый сервер ещё не настроен. Не вводите реальные персональные данные.',true)}</>:loading?<ActivityIndicator color={c.text}/>:session&&!recovery.current&&mode!=='newPassword'?<>
- <Text style={{fontWeight:'800',fontSize:21,color:c.text}}>{profile.display_name||'Мой профиль'}</Text>
+ {!session&&<View style={{alignItems:'center',gap:8,paddingVertical:6}}><Image source={logo} style={s.logo}/><Text style={{color:c.text,fontSize:17,fontWeight:'900'}}>КОНСТАНТИНОВСК.RU</Text><Text style={{color:c.muted,fontSize:12}}>Твоё личное пространство</Text></View>}
+ {!supabase?<>{text('Гость')}{text('Аккаунты 1.0 подготовлены. Тестовый сервер ещё не настроен. Не вводите реальные персональные данные.',true)}</>:loading?<Skeleton c={c} rows={1}/>:session&&!recovery.current&&mode!=='newPassword'?<>
+ <Text style={{fontWeight:'900',fontSize:26,color:c.text}}>{profile.display_name||'Мой профиль'}</Text>
  {text(session.user.email||'',true)}
  {!profileReady?text('Загрузка профиля… При ошибке откройте раздел заново.',true):editing?<>{input('Имя или псевдоним',profile.display_name,v=>setProfile(p=>({...p,display_name:v})),{maxLength:70})}{input('Имя пользователя (латиница)',profile.username,v=>setProfile(p=>({...p,username:v})),{autoCapitalize:'none',autoCorrect:false,maxLength:24})}{input('О себе',profile.bio,v=>setProfile(p=>({...p,bio:v})),{multiline:true,maxLength:300})}{button('Сохранить профиль',save,true,!validProfile(profile.display_name,profile.username,profile.bio))}</>:<>{text('@'+profile.username,true)}{text(profile.bio||'Расскажите о себе.',true)}{button('Редактировать профиль',()=>setEditing(true))}</>}
  {profileReady&&!editing&&profile.username!==''&&uid&&<ProfilePro key={uid} uid={uid} colors={c}/>}
  {uid&&<AdminPro key={uid} uid={uid} colors={c}/>}
  {button('Выйти',logout)}
  </>:<>
- <Text style={{fontSize:23,fontWeight:'800',color:c.text}}>{labels[mode]}</Text>
+ <Text style={{fontSize:28,fontWeight:'900',color:c.text}}>{labels[mode]}</Text>
  {mode!=='newPassword'&&input('Электронная почта',email,setEmail,{keyboardType:'email-address',autoCapitalize:'none',autoCorrect:false,maxLength:254})}
  {passwordMode&&<>{input('Пароль (от 10 символов)',password,setPassword,{secureTextEntry:!show,autoCapitalize:'none',autoCorrect:false,maxLength:128})}{button(show?'Скрыть пароль':'Показать пароль',()=>setShow(v=>!v))}</>}
  {codeMode&&input('Код из письма',code,setCode,{keyboardType:'number-pad',maxLength:10})}
@@ -67,8 +68,8 @@ export function AccountPanel({colors:c}:{colors:Colors}){
  {mode==='recover'&&button('Запросить код повторно',()=>switchMode('forgot'))}
  </>}
  {!session&&supabase&&button('Проверить подключение к серверу',()=>{void perform(async()=>setMessage(await checkAuthConnection()));})}
- {busy&&<ActivityIndicator color={c.text}/>}
+ {busy&&<ActivityIndicator color={c.muted}/>}
  {!!message&&<Text accessibilityLiveRegion="polite" style={{color:c.text,lineHeight:20}}>{message}</Text>}
  </View>;
 }
-const s=StyleSheet.create({card:{padding:16,borderWidth:1,borderRadius:20,gap:12},logo:{width:64,height:64,borderRadius:18},input:{borderWidth:1,borderRadius:12,padding:12,fontSize:16},button:{minHeight:46,borderWidth:1,borderRadius:14,alignItems:'center',justifyContent:'center',padding:10}});
+const s=StyleSheet.create({card:{padding:16,borderWidth:1,borderRadius:24,gap:14},logo:{width:64,height:64,borderRadius:18},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16},button:{minHeight:46,borderWidth:1,borderRadius:14,alignItems:'center',justifyContent:'center',padding:10}});

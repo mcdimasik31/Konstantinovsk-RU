@@ -3,7 +3,8 @@ import {ActivityIndicator,Alert,AppState,Modal,Pressable,ScrollView,StyleSheet,T
 import {supabase,checkAuthConnection} from './backend';
 import {canTarget,canSetRole,ranks,roleNames,validReason,validAnnouncement} from './adminLogic';
 import type {Role} from './adminLogic';
-type Colors={bg:string;card:string;text:string;muted:string;line:string;accent:string;inverse:string};
+import type {Colors} from './designTheme';
+import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Status={role:Role;suspended:boolean;reason:string;expires_at:string|null};
 type User={id:string;display_name:string;username:string;role:Role;verified:boolean;suspended:boolean;expires_at:string|null};
 type Report={kind:'post'|'city';target_id:string;reporter:string;reason:string;preview:string;author_id:string;created_at:string};
@@ -13,12 +14,12 @@ type Announcement={id:string;title:string;body:string;created_at:string};
 type Review={id:string;display_name:string;username:string;reason:string};
 type Pending={label:string;args:Record<string,unknown>;rpc:string};
 type Tab='stats'|'users'|'reports'|'content'|'verify'|'history'|'announcements';
-function Button({c,label,onPress,primary=false,disabled=false}:{c:Colors;label:string;onPress:()=>void;primary?:boolean;disabled?:boolean}){return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[s.button,{borderColor:c.line,backgroundColor:primary?c.accent:c.card,opacity:disabled?.5:1}]}><Text style={{color:primary?c.inverse:c.text,fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;}
+function Button({c,label,onPress,primary=false,disabled=false}:{c:Colors;label:string;onPress:()=>void;primary?:boolean;disabled?:boolean}){return <ProButton c={c} label={label} onPress={onPress} primary={primary} disabled={disabled}/>;}
 export function SystemAnnouncements({colors:c}:{colors:Colors}){
  const [rows,setRows]=useState<Announcement[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[uid,setUid]=useState<string|null|undefined>(undefined);
  useEffect(()=>{if(!supabase){setUid(null);return;}const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{setUid(session?.user.id||null);});return()=>subscription.unsubscribe();},[]);
  useEffect(()=>{let alive=true;setRows([]);setError('');setLoading(true);if(!uid||!supabase){if(uid!==undefined)setLoading(false);return;}const client=supabase;const load=async()=>{try{const {data,error:e}=await client.rpc('kr_announcements');if(e)throw e;if(alive){setRows((data||[]) as Announcement[]);setError('');}}catch{if(alive){setRows([]);setError('Системные объявления пока недоступны.');}}finally{if(alive)setLoading(false);}};void load();const sub=AppState.addEventListener('change',state=>{if(state==='active')void load();});return()=>{alive=false;sub.remove();};},[uid]);
- return <View style={{gap:10,maxHeight:320}}>{loading?<ActivityIndicator color={c.text}/>:<ScrollView>{rows.map(a=><View key={a.id} style={[s.card,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'800'}}>{a.title}</Text><Text style={{color:c.text}}>{a.body}</Text><Text style={{color:c.muted,fontSize:12}}>{new Date(a.created_at).toLocaleString('ru-RU')}</Text></View>)}{!rows.length&&<Text style={{color:c.muted}}>{error||'Новых системных объявлений нет.'}</Text>}</ScrollView>}<Text style={{color:c.muted,fontSize:12}}>Push-уведомления пока не подключены.</Text></View>;
+ return <View style={{gap:10,maxHeight:320}}>{loading?<Skeleton c={c} rows={1}/>:<ScrollView>{rows.map(a=><View key={a.id} style={[s.card,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'800'}}>{a.title}</Text><Text style={{color:c.text}}>{a.body}</Text><Text style={{color:c.muted,fontSize:12}}>{new Date(a.created_at).toLocaleString('ru-RU')}</Text></View>)}{!rows.length&&<Text style={{color:c.muted}}>{error||'Новых системных объявлений нет.'}</Text>}</ScrollView>}<Text style={{color:c.muted,fontSize:12}}>Push-уведомления пока не подключены.</Text></View>;
 }
 export function AdminPro({uid,colors:c}:{uid:string;colors:Colors}){
  const [status,setStatus]=useState<Status|null>(null),[open,setOpen]=useState(false),[error,setError]=useState('');
@@ -48,7 +49,7 @@ function Panel({uid,role,c,close}:{uid:string;role:Role;c:Colors;close:()=>void}
  const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:21}}>{v}</Text>;
  const heading=(v:string)=><Text style={{color:c.text,fontSize:20,fontWeight:'800'}}>{v}</Text>;
  const btn=(label:string,action:()=>void,primary=false,disabled=false)=><Button c={c} label={label} onPress={action} primary={primary} disabled={disabled||busy}/>;
- const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} maxLength={maxLength} editable={!busy} multiline={multiline} style={[s.input,{color:c.text,borderColor:c.line},multiline?{minHeight:80,textAlignVertical:'top'}:null]}/>;
+ const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} maxLength={maxLength} editable={!busy} multiline={multiline} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle},multiline?{minHeight:80,textAlignVertical:'top'}:null]}/>;
  const card=[s.card,{borderColor:c.line,backgroundColor:c.card}];
  const ask=(label:string,rpc:string,args:Record<string,unknown>)=>{setReason('');setPending({label,rpc,args});};
  const userAction=(u:User,operation:string,days:number|null=null)=>ask(operation==='suspend'?'Ограничить '+u.display_name:operation==='unsuspend'?'Снять ограничение':operation==='unverify'?'Снять верификацию':'Назначить роль '+roleNames[operation as Role],'kr_admin_user_action',{target_id:u.id,operation,days});
@@ -57,7 +58,7 @@ function Panel({uid,role,c,close}:{uid:string;role:Role;c:Colors;close:()=>void}
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12,paddingBottom:30}}>
  <View style={s.row}>{heading('Администрирование PRO')}{btn('Закрыть',close)}</View>{text(roleNames[role],true)}
  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>{tabs.map(([v,label])=><View key={v}>{btn(label,()=>{setTab(v);setQuery('');setPending(null);void run(()=>load(v,0,kind,''));},tab===v)}</View>)}</ScrollView>
- {busy&&<ActivityIndicator color={c.text}/>} {!!error&&text(error,true)}
+ {busy&&<ActivityIndicator color={c.muted}/>} {!!error&&text(error,true)}
  {pending?<View style={card}>{heading(pending.label)}{input('Причина действия (обязательно)',reason,setReason,500,true)}{btn('Подтвердить',()=>void run(async()=>{await call(pending.rpc,{...pending.args,reason_text:reason.trim()});setPending(null);await load();}),true,!validReason(reason))}{btn('Отмена',()=>setPending(null))}</View>:<>
  {btn('Обновить',()=>void run(()=>load()))}
  {tab==='stats'&&<>{Object.entries(stats).map(([k,v])=><View style={card} key={k}>{text(labels[k]||k,true)}{heading(String(v))}</View>)}{btn('Проверить Auth API',()=>void run(async()=>setDiagnostic(await checkAuthConnection())))}{!!diagnostic&&text(diagnostic,true)}</>}
@@ -74,4 +75,4 @@ function Panel({uid,role,c,close}:{uid:string;role:Role;c:Colors;close:()=>void}
  </>}
  </ScrollView>;
 }
-const s=StyleSheet.create({row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},card:{borderWidth:1,borderRadius:16,padding:12,gap:9},button:{minHeight:44,borderWidth:1,borderRadius:12,padding:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:12,padding:12,fontSize:16}});
+const s=StyleSheet.create({row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},card:{borderWidth:1,borderRadius:22,padding:16,gap:12},button:{minHeight:44,borderWidth:1,borderRadius:12,padding:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16}});

@@ -6,7 +6,8 @@ import {decode} from 'base64-arraybuffer';
 import {supabase} from './backend';
 import {kinds,normalizeSlug,validCommunity,validCommunityPost,canManage,canConfigure,canPublish,communityMediaKey} from './communityLogic';
 import type {CommunityKind,CommunityPrivacy,CommunityRole} from './communityLogic';
-type Colors={bg:string;card:string;text:string;muted:string;line:string;accent:string;inverse:string};
+import type {Colors} from './designTheme';
+import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Community={id:string;name:string;slug:string;description:string;kind:CommunityKind;privacy:CommunityPrivacy;avatar:boolean;cover:boolean;member_count:number;my_role:CommunityRole|null;my_state:string|null;can_read:boolean};
 type Member={id:string;display_name:string;username:string;role:CommunityRole;state:string};
 type Post={id:string;author_id:string|null;author_name:string;body:string;as_community:boolean;pinned:boolean;created_at:string;edited:boolean};
@@ -22,7 +23,7 @@ function Photo({id,kind,c,revision}:{id:string;kind:'avatar'|'cover';c:Colors;re
 export function CommunitiesPro({colors:c,onProfile}:{colors:Colors;onProfile:()=>void}){
  const [uid,setUid]=useState<string|null>(null),[loading,setLoading]=useState(!!supabase);
  useEffect(()=>{if(!supabase)return;let alive=true;const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{if(alive){setUid(session?.user.id||null);setLoading(false);}});return()=>{alive=false;subscription.unsubscribe();};},[]);
- if(loading)return <ActivityIndicator color={c.text}/>;
+ if(loading)return <Skeleton c={c} rows={2}/>;
  if(!supabase||!uid)return <View style={{gap:10}}><Text style={{color:c.muted}}>Войдите и создайте профиль для участия в сообществах.</Text><Pressable onPress={onProfile} style={[s.button,{borderColor:c.line}]}><Text style={{color:c.text}}>Перейти в профиль</Text></Pressable></View>;
  return <CommunitySession key={uid} uid={uid} c={c}/>;
 }
@@ -42,8 +43,8 @@ function CommunitySession({uid,c}:{uid:string;c:Colors}){
  const back=()=>{setActive(null);setPosts([]);setMembers([]);setForm(null);setEditing(null);setBody('');void run(()=>catalog());};
  const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:21}}>{v}</Text>;
  const heading=(v:string)=><Text style={{color:c.text,fontSize:21,fontWeight:'800'}}>{v}</Text>;
- const button=(label:string,action:()=>void,primary=false,disabled=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={action} style={[s.button,{borderColor:c.line,backgroundColor:primary?c.accent:c.card,opacity:busy||disabled?.5:1}]}><Text style={{color:primary?c.inverse:c.text,fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;
- const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} editable={!busy} maxLength={maxLength} multiline={multiline} style={[s.input,{color:c.text,borderColor:c.line},multiline?{minHeight:80,textAlignVertical:'top'}:null]}/>;
+ const button=(label:string,action:()=>void,primary=false,disabled=false)=><ProButton c={c} label={label} onPress={action} primary={primary} disabled={busy||disabled}/>;
+ const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} editable={!busy} maxLength={maxLength} multiline={multiline} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle},multiline?{minHeight:80,textAlignVertical:'top'}:null]}/>;
  const card=[s.card,{backgroundColor:c.card,borderColor:c.line}];
  const submit=()=>void run(async()=>{if(!validCommunity(draft.name,draft.slug,draft.about))return;if(form==='edit'&&active){await call('kr_c_update',{cid:active.id,title_text:draft.name,about:draft.about,scope:draft.privacy});setForm(null);await refresh(active);}else{const id=await call('kr_c_create',{title_text:draft.name,handle:normalizeSlug(draft.slug),about:draft.about,category:draft.kind,scope:draft.privacy}) as string;const a=(await call('kr_c_catalog',{section:'all',query:normalizeSlug(draft.slug),page_offset:0})||[]) as Community[];const v=a.find(x=>x.id===id);setForm(null);if(v)await enter(v);else await catalog();}});
  const upload=(kind:'avatar'|'cover')=>void run(async()=>{if(!active)return;const p=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:kind==='avatar'?[1,1]:[3,1],quality:1,exif:false});if(p.canceled||!p.assets[0])return;const a=p.assets[0],max=kind==='avatar'?768:1500;const actions=Math.max(a.width,a.height)>max?[{resize:a.width>=a.height?{width:max}:{height:max}}]:[];const r=await manipulateAsync(a.uri,actions,{compress:.82,format:SaveFormat.JPEG,base64:true});if(!r.base64)throw Error('image');const bytes=decode(r.base64);if(bytes.byteLength>5242880)throw Error('size');const {error:e}=await client.storage.from(bucket).upload(communityMediaKey(active.id,kind),bytes,{contentType:'image/jpeg',upsert:true,cacheControl:'0'});if(e)throw e;await call('kr_c_set_media',{cid:active.id,kind,enabled:true});setRevision(v=>v+1);await refresh(active);});
@@ -54,7 +55,7 @@ function CommunitySession({uid,c}:{uid:string;c:Colors}){
  const publish=()=>void run(async()=>{if(!active||!validCommunityPost(body))return;if(editing)await call('kr_c_post_action',{pid:editing.id,operation:'edit',content:body});else await call('kr_c_post',{cid:active.id,content:body,official});setBody('');setEditing(null);await refresh(active);});
  const confirm=(title:string,description:string,action:()=>void)=>Alert.alert(title,description,[{text:'Отмена',style:'cancel'},{text:'Подтвердить',style:'destructive',onPress:action}]);
  return <View style={{gap:12}}>
- {busy&&<ActivityIndicator color={c.text}/>}
+ {busy&&<ActivityIndicator color={c.muted}/>}
  {!!error&&text(error,true)}
  {form?<View style={card}>{heading(form==='create'?'Новое сообщество':'Настройки сообщества')}{input('Название',draft.name,v=>setDraft(d=>({...d,name:v})),70)}{form==='create'?input('Уникальный адрес (латиница)',draft.slug,v=>setDraft(d=>({...d,slug:v})),30):text('@'+draft.slug,true)}{input('Описание',draft.about,v=>setDraft(d=>({...d,about:v})),500,true)}
  {form==='create'&&(['group','channel','page'] as const).map(v=><View key={v}>{button((draft.kind===v?'✓ ':'')+kinds[v],()=>setDraft(d=>({...d,kind:v})),draft.kind===v)}</View>)}
@@ -79,8 +80,8 @@ function CommunitySession({uid,c}:{uid:string;c:Colors}){
  <View style={s.row}>{['all','mine','managed'].map((v,i)=><View key={v}>{button(['Каталог','Мои','Управление'][i],()=>{setSection(v);setRows([]);void run(()=>catalog(v));},section===v)}</View>)}</View>
  {input('Поиск по названию или адресу',query,setQuery,100)}{button('Найти',()=>void run(()=>catalog()))}
  {rows.map(v=><Pressable key={v.id} style={card} disabled={busy} onPress={()=>void run(()=>enter(v))}><View style={s.row}>{v.avatar&&<Photo id={v.id} kind="avatar" c={c} revision={revision}/>}<View style={{flex:1}}>{heading(v.name)}{text('@'+v.slug+' · '+kinds[v.kind],true)}</View></View>{text(v.description,true)}{text((v.privacy==='open'?'Открытое':'Закрытое')+' · '+v.member_count+' участников',true)}</Pressable>)}
- {!rows.length&&!busy&&text('Сообщества не найдены.',true)}{more&&button('Загрузить ещё',()=>void run(()=>catalog(section,query,page+30)))}
+ {!rows.length&&!busy&&<EmptyState c={c} icon="communities" title="Сообщества не найдены" description="Измени запрос или создай собственную группу."/>}{more&&button('Загрузить ещё',()=>void run(()=>catalog(section,query,page+30)))}
  </>}
  </View>;
 }
-const s=StyleSheet.create({row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},card:{borderWidth:1,borderRadius:18,padding:12,gap:10},button:{minHeight:44,borderWidth:1,borderRadius:12,padding:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:12,padding:12,fontSize:16},cover:{width:'100%',height:130,borderRadius:14},avatar:{width:54,height:54,borderRadius:27}});
+const s=StyleSheet.create({row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},card:{borderWidth:1,borderRadius:22,padding:16,gap:12},button:{minHeight:44,borderWidth:1,borderRadius:12,padding:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16},cover:{width:'100%',height:156,borderRadius:20},avatar:{width:58,height:58,borderRadius:20}});

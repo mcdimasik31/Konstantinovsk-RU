@@ -8,7 +8,8 @@ import {decode} from 'base64-arraybuffer';
 import {supabase} from './backend';
 import {audienceLabels,parsePoll,validPoll,validPost,mediaKey,validComment,validMediaSize,maxMediaBytes,textParts} from './publicationLogic';
 import type {Audience,MediaKind} from './publicationLogic';
-type Colors={bg:string;card:string;text:string;muted:string;line:string;accent:string;inverse:string};
+import type {Colors} from './designTheme';
+import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Entry={id:string;author_id:string;author_name:string;username:string;verified:boolean;body:string;audience:Audience;media:MediaKind;media_key:string;poll:string[];original_id:string|null;original_body:string|null;original_author:string|null;published_at:string;edited:boolean;reactions:number;comments:number;my_reaction:string|null;saved:boolean;my_vote:number|null;votes:number[]};
 type Comment={id:string;author_id:string;author_name:string;body:string;created_at:string};
 type Section='all'|'following'|'mine'|'saved';
@@ -36,9 +37,9 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,onProfile
  useEffect(()=>{if(!visible||!uid)return;const sub=AppState.addEventListener('change',state=>{if(state==='active')void run(()=>load());});return()=>sub.remove();},[visible,uid,section,query]);
  useEffect(()=>{if(composeRequest===lastCompose.current)return;lastCompose.current=composeRequest;if(uid){setDraft({...empty});}else onProfile();},[composeRequest,uid,onProfile]);
  useEffect(()=>{if(searchRequest===lastSearch.current)return;lastSearch.current=searchRequest;setSearch(v=>!v);},[searchRequest]);
- const button=(label:string,action:()=>void,primary=false,disabled=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={action} style={[s.button,{borderColor:c.line,backgroundColor:primary?c.accent:c.card,opacity:busy||disabled?.5:1}]}><Text style={{color:primary?c.inverse:c.text,fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;
+ const button=(label:string,action:()=>void,primary=false,disabled=false)=><ProButton c={c} label={label} onPress={action} primary={primary} disabled={busy||disabled}/>;
  const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:20}}>{v}</Text>;
- const input=(label:string,value:string,onChangeText:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={onChangeText} maxLength={maxLength} editable={!busy} multiline={multiline} style={[s.input,{color:c.text,borderColor:c.line},multiline?{minHeight:80,textAlignVertical:'top'}:null]}/>;
+ const input=(label:string,value:string,onChangeText:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={onChangeText} maxLength={maxLength} editable={!busy} multiline={multiline} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle},multiline?{minHeight:80,textAlignVertical:'top'}:null]}/>;
  const choose=(kind:'image'|'video')=>void run(async()=>{const picked=await ImagePicker.launchImageLibraryAsync({mediaTypes:kind==='image'?['images']:['videos'],quality:1,exif:false});if(!picked.canceled&&picked.assets[0]){const a=picked.assets[0];if(kind==='video'&&a.mimeType&&a.mimeType!=='video/mp4')throw Error('Только MP4');if(kind==='video'&&a.fileSize&&a.fileSize>maxMediaBytes)throw Error('Медиа слишком большое');setDraft(d=>d?{...d,asset:a}:d);}});
  const publish=()=>void run(async()=>{if(!client||!uid||!draft)return;const d=draft;const poll=parsePoll(d.poll),kind=kindOf(d.asset);if(d.editing){const {error:e}=await client.rpc('kr_post_edit',{pid:d.editing.id,content:d.body,scope:d.audience});if(e)throw e;setDraft(null);await load();return;}
  if(!validPost(d.body,kind,poll,d.original?.id))return;
@@ -57,19 +58,19 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,onProfile
  const openComments=(p:Entry)=>{setCommentPost(p);setComments([]);setComment('');setCommentMore(false);void run(()=>loadComments(p));};
  const boxStyle=[s.card,{backgroundColor:c.card,borderColor:c.line}];
  if(!visible)return null;
- if(authLoading)return <ActivityIndicator color={c.text}/>;
+ if(authLoading)return <Skeleton c={c} rows={2}/>;
  if(!client||!uid)return <View style={boxStyle}>{text('Городская лента')}{text('Войдите в аккаунт и создайте профиль, чтобы читать и публиковать записи. Тестовая сеть не предназначена для реальных персональных данных.',true)}{button('Перейти в профиль',onProfile,true)}</View>;
  return <View style={{gap:12}}>
  {button('Что нового у тебя?  ＋',()=>setDraft({...empty}),true)}
  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>{sections.map(([key,label])=><View key={key}>{button(label,()=>{setSection(key);setRows([]);setMore(false);void run(()=>load(key));},section===key)}</View>)}</ScrollView>
  <View style={s.row}>{button(search?'Скрыть поиск':'Поиск',()=>setSearch(v=>!v))}{button('Обновить',()=>void run(()=>load()))}</View>
  {search&&<>{input('Поиск записей и авторов',query,setQuery,100)}{button('Найти',()=>void run(()=>load(section,query)),true)}</>}
- {busy&&<ActivityIndicator color={c.text}/>}
+ {busy&&(!rows.length?<Skeleton c={c} rows={2}/>:<ActivityIndicator color={c.muted}/>)}
  {!!error&&text(error,true)}
- {ready&&!rows.length&&!busy&&text('Публикаций пока нет.',true)}
+ {ready&&!rows.length&&!busy&&<EmptyState c={c} icon="chat" title="Здесь пока тихо" description="Поделись первой историей или загляни в городские сообщества."/>}
  {!ready&&!busy&&button('Загрузить ленту',()=>void run(()=>load()))}
  {rows.map(p=><View key={p.id} style={boxStyle}>
- <View style={s.row}><View style={{flex:1}}><Text style={{color:c.text,fontSize:16,fontWeight:'800'}}>{p.author_name}{p.verified?' ✓':''}</Text>{text('@'+p.username+' · '+new Date(p.published_at).toLocaleString('ru-RU'),true)}{text(audienceLabels[p.audience]+(p.edited?' · изменено':''),true)}</View></View>
+ <View style={s.row}><Avatar c={c} name={p.author_name}/><View style={{flex:1}}><Text style={{color:c.text,fontSize:16,fontWeight:'800'}}>{p.author_name}{p.verified?' ✓':''}</Text>{text('@'+p.username+' · '+new Date(p.published_at).toLocaleString('ru-RU'),true)}{text(audienceLabels[p.audience]+(p.edited?' · изменено':''),true)}</View></View>
  {!!p.body&&<Rich value={p.body} c={c}/>}
  {!!p.original_id&&<View style={[s.card,{borderColor:c.line}]}>{text('Репост · '+(p.original_author||''),true)}<Rich value={p.original_body||'Медиа или опрос в исходной записи'} c={c}/></View>}
  {p.media!=='none'&&<Attachment entry={p} c={c}/>}
@@ -87,7 +88,7 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,onProfile
  {!draft.editing&&!draft.original&&<><View style={s.row}>{button('Фото',()=>choose('image'))}{button('Видео MP4',()=>choose('video'))}</View>{draft.asset&&<>{text(draft.asset.fileName||'Вложение выбрано',true)}{button('Убрать вложение',()=>setDraft(d=>d?{...d,asset:null}:d))}</>}{input('Опрос: 2–5 вариантов, каждый с новой строки',draft.poll,v=>setDraft(d=>d?{...d,poll:v}:d),505,true)}{!validPoll(parsePoll(draft.poll))&&text('Нужны 2–5 различных вариантов до 100 символов.',true)}</>}
  {draft.editing&&text('Можно изменить текст и аудиторию. Вложения и варианты опроса сохраняются.',true)}
  {button(draft.editing?'Сохранить':'Опубликовать',publish,true,draft.editing?false:!validPost(draft.body,kindOf(draft.asset),parsePoll(draft.poll),draft.original?.id))}
- </>}{!!error&&text(error,true)}{busy&&<ActivityIndicator color={c.text}/>}
+ </>}{!!error&&text(error,true)}{busy&&<ActivityIndicator color={c.muted}/>}
  {button('Закрыть',()=>setDraft(null))}</ScrollView></View></Modal>
  <Modal visible={!!commentPost} animationType="slide" onRequestClose={()=>{if(!busy)setCommentPost(null);}}><View style={[s.modal,{backgroundColor:c.bg}]}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:12}}>
  <Text style={{color:c.text,fontSize:24,fontWeight:'800'}}>Комментарии</Text>
@@ -99,4 +100,4 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,onProfile
  <Modal visible={!!report} animationType="slide" onRequestClose={()=>{if(!busy)setReport(null);}}><View style={[s.modal,{backgroundColor:c.bg,padding:20,gap:12}]}>{text('Причина жалобы')}{input('Опишите нарушение',reason,setReason,500,true)}{button('Отправить жалобу',()=>void run(async()=>{if(!client||!report)return;const {error:e}=await client.rpc('kr_post_action',{pid:report.id,operation:'report',value:reason});if(e)throw e;setReport(null);Alert.alert('Жалоба принята');}),true,reason.trim().length<5)}{!!error&&text(error,true)}{button('Отмена',()=>setReport(null))}</View></Modal>
  </View>;
 }
-const s=StyleSheet.create({card:{borderWidth:1,borderRadius:18,padding:14,gap:12},row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7},button:{minHeight:44,borderWidth:1,borderRadius:12,paddingHorizontal:12,paddingVertical:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:12,padding:12,fontSize:16},media:{width:'100%',height:240,borderRadius:12,backgroundColor:'#151515'},modal:{flex:1,paddingTop:36}});
+const s=StyleSheet.create({card:{borderWidth:1,borderRadius:22,padding:16,gap:12},row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7},button:{minHeight:44,borderWidth:1,borderRadius:12,paddingHorizontal:12,paddingVertical:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16},media:{width:'100%',height:260,borderRadius:18,backgroundColor:'#151515'},modal:{flex:1,paddingTop:36}});

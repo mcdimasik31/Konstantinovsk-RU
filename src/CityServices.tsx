@@ -6,7 +6,8 @@ import {decode} from 'base64-arraybuffer';
 import {supabase} from './backend';
 import {categories,hasPrice,parsePrice,validDraft,cityMediaKey} from './cityLogic';
 import type {CityCategory,CityDraft} from './cityLogic';
-type Colors={bg:string;card:string;text:string;muted:string;line:string;accent:string;inverse:string};
+import type {Colors} from './designTheme';
+import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Entry={id:string;author_id:string;author_name:string;username:string;category:CityCategory;subtype:string;title:string;description:string;price:number|null;address:string;event_date:string|null;contact:string;photo:boolean;state:string;created_at:string;saved:boolean;supported:boolean;support_count:number};
 type Section='all'|'mine'|'saved';
 type Sort='new'|'price_low'|'price_high'|'date';
@@ -20,7 +21,7 @@ function Photo({entry,c,revision}:{entry:Entry;c:Colors;revision:number}){
 export function CityServices({category,colors:c,onProfile}:{category:CityCategory;colors:Colors;onProfile:()=>void}){
  const [uid,setUid]=useState<string|null>(null),[loading,setLoading]=useState(!!supabase);
  useEffect(()=>{if(!supabase)return;let alive=true;const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{if(alive){setUid(session?.user.id||null);setLoading(false);}});return()=>{alive=false;subscription.unsubscribe();};},[]);
- if(loading)return <ActivityIndicator color={c.text}/>;
+ if(loading)return <Skeleton c={c} rows={2}/>;
  if(!supabase||!uid)return <View style={{gap:10}}><Text style={{color:c.muted}}>Войдите и создайте профиль для использования городских сервисов.</Text><Pressable onPress={onProfile} style={[s.button,{borderColor:c.line}]}><Text style={{color:c.text}}>Перейти в профиль</Text></Pressable></View>;
  return <CitySession key={uid+category} uid={uid} category={category} c={c}/>;
 }
@@ -35,8 +36,8 @@ function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors
  useEffect(()=>{void run(()=>load());},[]);
  const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:21}}>{v}</Text>;
  const heading=(v:string)=><Text style={{color:c.text,fontSize:21,fontWeight:'800'}}>{v}</Text>;
- const button=(label:string,action:()=>void,primary=false,disabled=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={action} style={[s.button,{borderColor:c.line,backgroundColor:primary?c.accent:c.card,opacity:busy||disabled?.5:1}]}><Text style={{color:primary?c.inverse:c.text,fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;
- const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} editable={!busy} maxLength={maxLength} multiline={multiline} style={[s.input,{color:c.text,borderColor:c.line},multiline?{minHeight:80,textAlignVertical:'top'}:null]}/>;
+ const button=(label:string,action:()=>void,primary=false,disabled=false)=><ProButton c={c} label={label} onPress={action} primary={primary} disabled={busy||disabled}/>;
+ const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} editable={!busy} maxLength={maxLength} multiline={multiline} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle},multiline?{minHeight:80,textAlignVertical:'top'}:null]}/>;
  const card=[s.card,{backgroundColor:c.card,borderColor:c.line}];
  const choose=()=>void run(async()=>{const p=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1,exif:false});if(!p.canceled&&p.assets[0]){setPhoto(p.assets[0]);setDropPhoto(false);}});
  const start=(entry?:Entry)=>{setEdit(entry||null);setForm(entry?{title:entry.title,description:entry.description,subtype:entry.subtype,price:entry.price===null?'':String(entry.price),address:entry.address,date:entry.event_date||'',contact:entry.contact}:empty());setPhoto(null);setDropPhoto(false);setReport(null);};
@@ -54,7 +55,7 @@ function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors
  const action=(entry:Entry,operation:string,value='')=>void run(async()=>{await call('kr_city_action',{eid:entry.id,operation,value});if(operation==='remove'&&entry.author_id===uid)await client.storage.from(bucket).remove([cityMediaKey(uid,entry.id)]);setReport(null);await load();});
  const confirm=(entry:Entry)=>Alert.alert('Удаление','Скрыть запись без возможности восстановления?',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:()=>action(entry,'remove')}]);
  return <View style={{gap:12}}>{heading(meta.name)}{text(meta.desc,true)}
- {busy&&<ActivityIndicator color={c.text}/>} {!!error&&text(error,true)}
+ {busy&&<ActivityIndicator color={c.muted}/>} {!!error&&text(error,true)}
  {form?<View style={card}>{heading(edit?'Редактирование':'Новая запись')}{text('Запись и указанные контакты будут доступны другим зарегистрированным пользователям в соответствии с приватностью профиля. Указывайте только тестовые данные.',true)}
  <View style={s.row}>{Object.entries(meta.types).map(([v,label])=><View key={v}>{button((form.subtype===v?'✓ ':'')+label,()=>setForm(d=>d?{...d,subtype:v}:d),form.subtype===v)}</View>)}</View>
  {input('Заголовок',form.title,v=>setForm(d=>d?{...d,title:v}:d),100)}{input('Описание',form.description,v=>setForm(d=>d?{...d,description:v}:d),3000,true)}
@@ -73,8 +74,8 @@ function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors
  {v.price!==null&&heading(Number(v.price).toLocaleString('ru-RU')+' ₽')}{text(v.description)}{!!v.event_date&&text('Дата: '+v.event_date)}{!!v.address&&text('Адрес: '+v.address)}{!!v.contact&&text('Связь: '+v.contact)}{text(v.author_name+' @'+v.username,true)}
  {v.state==='active'&&<View style={s.row}>{button(v.saved?'В избранном':'В избранное',()=>action(v,v.saved?'unsave':'save'),v.saved)}{category==='ideas'&&button((v.supported?'✓ ':'')+'Поддержать · '+v.support_count,()=>action(v,v.supported?'unsupport':'support'),v.supported)}{v.author_id!==uid&&button('Жалоба',()=>{setReason('');setReport(v);})}</View>}
  {v.author_id===uid&&<View style={s.row}>{button('Изменить',()=>start(v))}{v.state==='active'&&button('Закрыть',()=>action(v,'close'))}{v.state==='closed'&&button('Возобновить',()=>action(v,'reopen'))}{v.state==='draft'&&button('Продолжить',()=>start(v),true)}{button('Удалить',()=>confirm(v))}</View>}
- </View>)}{!rows.length&&!busy&&text('Записи не найдены.',true)}{more&&button('Загрузить ещё',()=>void run(()=>load(section,query,sub,sort,page+30)))}
+ </View>)}{!rows.length&&!busy&&<EmptyState c={c} icon={category} title="Записи не найдены" description="Измени фильтры или добавь новую запись."/>}{more&&button('Загрузить ещё',()=>void run(()=>load(section,query,sub,sort,page+30)))}
  </>}
  </View>;
 }
-const s=StyleSheet.create({row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},card:{borderWidth:1,borderRadius:18,padding:12,gap:10},button:{minHeight:44,borderWidth:1,borderRadius:12,padding:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:12,padding:12,fontSize:16},photo:{width:'100%',height:210,borderRadius:12}});
+const s=StyleSheet.create({row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},card:{borderWidth:1,borderRadius:22,padding:16,gap:12},button:{minHeight:44,borderWidth:1,borderRadius:12,padding:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16},photo:{width:'100%',height:230,borderRadius:18}});

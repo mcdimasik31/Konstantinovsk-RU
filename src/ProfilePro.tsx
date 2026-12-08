@@ -6,7 +6,8 @@ import {decode} from 'base64-arraybuffer';
 import {supabase} from './backend';
 import {friendAction,mediaPath,profileSections,validSearch,validStatus,validVerification} from './profileLogic';
 import type {Person,Section,Visibility} from './profileLogic';
-type Colors={bg:string;card:string;text:string;muted:string;line:string;accent:string;inverse:string};
+import type {Colors} from './designTheme';
+import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Extra={status:string;visibility:Visibility;discoverable:boolean;avatar:boolean;cover:boolean;verified:boolean};
 type Stats={friends:number;followers:number;following:number;incoming:number;verification:string;can_review:boolean};
 type Review={id:string;display_name:string;username:string;reason:string};
@@ -52,17 +53,17 @@ export function ProfilePro({uid,colors:c}:{uid:string;colors:Colors}){
  const review=(id:string,approve:boolean)=>void run(async()=>{if(!client)return;const {error:e}=await client.rpc('kr_review_verification',{target_id:id,approve});if(e)throw e;await loadQueue();});
  const request=()=>void run(async()=>{if(!client||!validVerification(reason))return;const {error:e}=await client.rpc('kr_request_verification',{description:reason.trim()});if(e)throw e;setReason('');await refresh();});
  const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:20}}>{v}</Text>;
- const heading=(v:string)=><Text style={{color:c.text,fontWeight:'800',fontSize:19,marginTop:8}}>{v}</Text>;
- const button=(label:string,action:()=>void,primary=false,disabled=false)=><Pressable accessibilityRole="button" disabled={busy||disabled} onPress={action} style={[s.button,{borderColor:c.line,backgroundColor:primary?c.accent:c.card,opacity:busy||disabled?0.5:1}]}><Text style={{color:primary?c.inverse:c.text,fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;
- const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} maxLength={maxLength} multiline={multiline} editable={!busy} style={[s.input,{color:c.text,borderColor:c.line}]}/>;
- if(!loaded)return <View style={s.group}>{heading('Профили PRO')}{busy?<ActivityIndicator color={c.text}/>:button('Загрузить профиль',()=>void run(refresh))}{!!error&&text(error,true)}</View>;
+ const heading=(v:string)=><Text style={{color:c.text,fontWeight:'800',fontSize:21,marginTop:8}}>{v}</Text>;
+ const button=(label:string,action:()=>void,primary=false,disabled=false)=><ProButton c={c} label={label} onPress={action} primary={primary} disabled={busy||disabled}/>;
+ const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} maxLength={maxLength} multiline={multiline} editable={!busy} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle}]}/>;
+ if(!loaded)return <View style={s.group}>{heading('Профили PRO')}{busy?<Skeleton c={c} rows={1}/>:button('Загрузить профиль',()=>void run(refresh))}{!!error&&text(error,true)}</View>;
  return <View style={s.group}>
  {heading('Мой профиль PRO')}
  <Media id={uid} kind="cover" enabled={extra.cover} c={c} revision={revision}/>
  <View style={s.row}><Media id={uid} kind="avatar" enabled={extra.avatar} c={c} revision={revision}/><View style={{flex:1,gap:5}}>{extra.verified&&text('✓ Подтверждённый профиль')}{text(extra.status||'Статус не установлен',true)}</View></View>
  <View style={s.row}>{button('Аватар',()=>upload('avatar'))}{button('Обложка',()=>upload('cover'))}</View>
  {extra.avatar&&button('Удалить аватар',()=>remove('avatar'))}{extra.cover&&button('Удалить обложку',()=>remove('cover'))}
- <View style={s.row}>{text('Друзья: '+stats.friends)}{text('Подписчики: '+stats.followers)}{text('Подписки: '+stats.following)}</View>
+ <View style={{flexDirection:'row',gap:6}}>{[['Друзья',stats.friends],['Подписчики',stats.followers],['Подписки',stats.following]].map(([label,count])=><View key={label} style={{flex:1,backgroundColor:c.soft,borderRadius:16,padding:10,alignItems:'center',gap:4}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>{count}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{color:c.muted,fontSize:11}}>{label}</Text></View>)}</View>
  {heading('Статус и приватность')}
  {input('Личный статус',draft.status,v=>setDraft(p=>({...p,status:v})),100)}
  {(['members','friends','private'] as const).map(v=><View key={v}>{button((draft.visibility===v?'✓ ':'')+visibilityNames[v],()=>setDraft(p=>({...p,visibility:v})),draft.visibility===v)}</View>)}
@@ -85,8 +86,8 @@ export function ProfilePro({uid,colors:c}:{uid:string;colors:Colors}){
  {text(extra.verified?'✓ Профиль подтверждён':stats.verification==='pending'?'Заявка на рассмотрении':stats.verification==='rejected'?'Заявка отклонена. Повторная подача через 24 часа.':'Подайте заявку на проверку аккаунта.',true)}
  {!extra.verified&&stats.verification!=='pending'&&<>{input('Причина верификации (без паспортов и документов)',reason,setReason,500,true)}{button('Отправить заявку',request,true,!validVerification(reason))}</>}
  {stats.can_review&&<>{heading('Верификация · управление')}{button(reviewOpen?'Обновить заявки':'Открыть заявки',()=>{setReviewOpen(true);void run(loadQueue);})}{reviewOpen&&queue.map(v=><View key={v.id} style={[s.person,{borderColor:c.line}]}>{text(v.display_name+' @'+v.username)}{text(v.reason,true)}{button('Подтвердить',()=>Alert.alert('Верификация','Подтвердить этот профиль?',[{text:'Отмена'},{text:'Подтвердить',onPress:()=>review(v.id,true)}]),true)}{button('Отклонить',()=>review(v.id,false))}</View>)}</>}
- {busy&&<ActivityIndicator color={c.text}/>}
+ {busy&&<ActivityIndicator color={c.muted}/>}
  {!!error&&<Text accessibilityLiveRegion="polite" style={{color:c.text}}>{error}</Text>}
  </View>;
 }
-const s=StyleSheet.create({group:{gap:10},row:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:10},cover:{width:'100%',height:116,borderRadius:14},avatar:{width:64,height:64,borderRadius:32},button:{minHeight:44,borderRadius:12,borderWidth:1,paddingHorizontal:12,paddingVertical:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:12,padding:12,fontSize:15},person:{padding:12,borderWidth:1,borderRadius:14,gap:8}});
+const s=StyleSheet.create({group:{gap:10},row:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:10},cover:{width:'100%',height:150,borderRadius:20},avatar:{width:72,height:72,borderRadius:24},button:{minHeight:44,borderRadius:12,borderWidth:1,paddingHorizontal:12,paddingVertical:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16},person:{padding:12,borderWidth:1,borderRadius:14,gap:8}});
