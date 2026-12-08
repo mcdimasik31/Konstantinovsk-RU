@@ -119,7 +119,8 @@
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
-      ]
+      ],
+      "react-native-compressor"
     ],
     "scheme": "konstantinovsk"
   }
