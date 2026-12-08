@@ -48,8 +48,8 @@ function CityShell({c,theme,themeLoaded,onTheme,accent,onAccent}:{c:Colors;theme
  const [tab,setTab]=useState<Tab>('Главная'),[communities,setCommunities]=useState(false),[cityService,setCityService]=useState<CityCategory|null>(null),[composeRequest,setComposeRequest]=useState(0),[searchRequest,setSearchRequest]=useState(0),[notice,setNotice]=useState(false),[splash,setSplash]=useState(true);
  const fade=useRef(new Animated.Value(1)).current,scroll=useRef<ScrollView>(null),reduced=useReducedMotion(),toast=useToast();
  useEffect(()=>{if(!themeLoaded)return;const t=setTimeout(()=>{if(reduced){setSplash(false);return;}Animated.timing(fade,{toValue:0,duration:280,useNativeDriver:true}).start(({finished})=>{if(finished)setSplash(false);});},650);return()=>{clearTimeout(t);fade.stopAnimation();};},[fade,themeLoaded,reduced]);
- useEffect(()=>{scroll.current?.scrollTo({y:0,animated:false});},[tab,communities,cityService,cityMap]);
  const [shareOpen,setShareOpen]=useState(false),[shareInput,setShareInput]=useState(''),[globalSearch,setGlobalSearch]=useState(false),[cityMap,setCityMap]=useState(false),[chatTarget,setChatTarget]=useState<string|null>(null);
+ useEffect(()=>{scroll.current?.scrollTo({y:0,animated:false});},[tab,communities,cityService,cityMap]);
  const openChat=(id:string)=>{setChatTarget(id);setTab('Чаты');};
  const openLink=(url:string)=>{setGlobalSearch(false);setShareInput(url);setShareOpen(true);};
  useEffect(()=>{let alive=true;const handle=(url:string)=>{if(alive&&parseShare(url)){setShareInput(url);setShareOpen(true);}};void Linking.getInitialURL().then(url=>{if(url)handle(url);}).catch(()=>{});const sub=Linking.addEventListener('url',event=>handle(event.url));return()=>{alive=false;sub.remove();};},[]);
