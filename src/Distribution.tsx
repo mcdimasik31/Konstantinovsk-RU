@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
+import {z} from 'zod';
 import {useOffline} from './networkStore';
 import {readPublicVersion,savePublicVersion} from './publicVersionCache';
 import {AppState,Linking,View} from 'react-native';
@@ -8,11 +9,11 @@ import {supabase} from './backend';
 import {ProButton} from './DesignUI';
 import {APP_VERSION,newerVersion,trustedDistributionLink} from './technicalLogic';
 import type {Colors} from './designTheme';
-type Info={version:string|null;download_url:string|null;channel_url:string|null};
+const infoSchema=z.object({version:z.string().regex(/^\d{1,5}\.\d{1,5}\.\d{1,5}$/).nullable(),download_url:z.string().max(500).nullable(),channel_url:z.string().max(500).nullable()}).nullable();
 export function useDistribution(){
  const offline=useOffline(),[cachedVersion,setCachedVersion]=useState<string|null>(null);
  useEffect(()=>{let alive=true;void readPublicVersion().then(v=>{if(alive)setCachedVersion(v);}).catch(()=>{});return()=>{alive=false;};},[]);
- const query=useQuery({queryKey:['public-distribution'],enabled:!!supabase,queryFn:async()=>{if(!supabase)return null;const {data,error}=await supabase.rpc('kr_distribution_info');if(error)throw error;const info=data as Info|null;const version=typeof info?.version==='string'?info.version:null;void savePublicVersion(version).catch(()=>{});return info;},staleTime:60000});
+ const query=useQuery({queryKey:['public-distribution'],enabled:!!supabase,queryFn:async()=>{if(!supabase)return null;const {data,error}=await supabase.rpc('kr_distribution_info');if(error)throw error;const info=infoSchema.parse(data);const version=typeof info?.version==='string'?info.version:null;void savePublicVersion(version).catch(()=>{});return info;},staleTime:60000});
  const {refetch}=query;
  const refresh=async()=>{if(supabase)await refetch({cancelRefetch:false});};
  useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state==='active'&&supabase)void refetch({cancelRefetch:false});});return()=>sub.remove();},[refetch]);
