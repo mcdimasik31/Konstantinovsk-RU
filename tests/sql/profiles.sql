@@ -23,7 +23,7 @@ do $$ begin
  if (select count(*) from public.kr_people('search','@@@',0))<>0 then raise exception 'empty handle allowed';end if;
  if not exists(select 1 from public.kr_people('search','bor',0) where username='boris' and not full_profile and bio='' and not avatar) then raise exception 'friends-only masking';end if;
  if exists(select 1 from storage.objects where bucket_id='kr-profile-media') then raise exception 'private media leaked';end if;
- begin perform public.kr_review_verification('00000000-0000-0000-0000-000000000002',true);raise exception 'review allowed';exception when raise_exception then if sqlerrm<>'Недостаточно прав' then raise;end if;end;
+ begin perform public.kr_review_verification('00000000-0000-0000-0000-000000000002',true);raise exception 'review allowed';exception when insufficient_privilege then null;end;
 end $$;
 select public.kr_social_action('00000000-0000-0000-0000-000000000002','request_friend');
 select public.kr_social_action('00000000-0000-0000-0000-000000000002','follow');

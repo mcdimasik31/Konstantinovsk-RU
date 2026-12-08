@@ -707,8 +707,8 @@ begin
  perform public.kr_admin_require(1);
  return query
  select q.kind,q.target_id,q.reporter,q.reason,q.preview,q.author_id,q.created_at from (
- select 'post'::text as kind,r.post_id as target_id,r.reporter,r.reason,left(p.body,500) as preview,p.author as author_id,r.created_at from public.kr_post_reports r join public.kr_posts p on p.id=r.post_id
- union all select 'city'::text,r.entry_id,r.reporter,r.reason,left(e.title||': '||e.description,500),e.author,r.created_at from public.kr_city_reports r join public.kr_city_entries e on e.id=r.entry_id
+ select 'post'::text as kind,r.post_id as target_id,r.reporter,r.reason,case when p.audience='members' and exists(select 1 from public.kr_profiles a where a.id=p.author and a.visibility='members') then left(p.body,500) else 'Запись с ограниченной аудиторией' end as preview,p.author as author_id,r.created_at from public.kr_post_reports r join public.kr_posts p on p.id=r.post_id
+ union all select 'city'::text,r.entry_id,r.reporter,r.reason,case when exists(select 1 from public.kr_profiles a where a.id=e.author and a.visibility='members') then left(e.title||': '||e.description,500) else 'Запись с ограниченной аудиторией' end,e.author,r.created_at from public.kr_city_reports r join public.kr_city_entries e on e.id=r.entry_id
  ) q where not exists(select 1 from public.kr_admin_resolved z where z.kind=q.kind and z.target_id=q.target_id and z.reporter=q.reporter)
  order by q.created_at desc,q.target_id limit 40 offset greatest(0,least(coalesce(page_offset,0),3000));
 end $$;
@@ -760,7 +760,7 @@ create or replace function public.kr_admin_stats()
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
  perform public.kr_admin_require(1);
- return jsonb_build_object('profiles',(select count(*) from public.kr_profiles),'new_week',(select count(*) from public.kr_profiles where created_at>now()-interval '7 days'),'posts',(select count(*) from public.kr_posts where not deleted and published_at is not null),'communities',(select count(*) from public.kr_communities where not archived),'city',(select count(*) from public.kr_city_entries where state='active'),'suspended',(select count(*) from public.kr_suspensions where expires_at is null or expires_at>now()),'reports',(select count(*) from public.kr_admin_reports(0)),'server_time',now());
+ return jsonb_build_object('profiles',(select count(*) from public.kr_profiles),'new_week',(select count(*) from public.kr_profiles where created_at>now()-interval '7 days'),'posts',(select count(*) from public.kr_posts where not deleted and published_at is not null),'communities',(select count(*) from public.kr_communities where not archived),'city',(select count(*) from public.kr_city_entries where state='active'),'suspended',(select count(*) from public.kr_suspensions where expires_at is null or expires_at>now()),'reports',((select count(*) from public.kr_post_reports r where not exists(select 1 from public.kr_admin_resolved z where z.kind='post' and z.target_id=r.post_id and z.reporter=r.reporter))+(select count(*) from public.kr_city_reports r where not exists(select 1 from public.kr_admin_resolved z where z.kind='city' and z.target_id=r.entry_id and z.reporter=r.reporter))),'server_time',now());
 end $$;
 create or replace function public.kr_admin_history(page_offset integer default 0)
 returns table(id bigint,actor uuid,action text,target text,reason text,created_at timestamptz)

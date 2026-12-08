@@ -3,6 +3,7 @@ import {ActivityIndicator,Alert,AppState,Image,Pressable,StyleSheet,Text,TextInp
 import type {Session} from '@supabase/supabase-js';
 import {supabase,checkAuthConnection} from './backend';
 import {explainAuth as explain} from './authErrors';
+import { AdminPro } from './AdminPro';
 import { ProfilePro } from './ProfilePro';
 import {normalizeEmail,normalizeUsername,validEmail,validPassword,validCode,validProfile} from './accountValidation';
 type Colors={bg:string;card:string;text:string;muted:string;line:string;accent:string;inverse:string};
@@ -53,6 +54,7 @@ export function AccountPanel({colors:c}:{colors:Colors}){
  {text(session.user.email||'',true)}
  {!profileReady?text('Загрузка профиля… При ошибке откройте раздел заново.',true):editing?<>{input('Имя или псевдоним',profile.display_name,v=>setProfile(p=>({...p,display_name:v})),{maxLength:70})}{input('Имя пользователя (латиница)',profile.username,v=>setProfile(p=>({...p,username:v})),{autoCapitalize:'none',autoCorrect:false,maxLength:24})}{input('О себе',profile.bio,v=>setProfile(p=>({...p,bio:v})),{multiline:true,maxLength:300})}{button('Сохранить профиль',save,true,!validProfile(profile.display_name,profile.username,profile.bio))}</>:<>{text('@'+profile.username,true)}{text(profile.bio||'Расскажите о себе.',true)}{button('Редактировать профиль',()=>setEditing(true))}</>}
  {profileReady&&!editing&&profile.username!==''&&uid&&<ProfilePro key={uid} uid={uid} colors={c}/>}
+ {uid&&<AdminPro key={uid} uid={uid} colors={c}/>}
  {button('Выйти',logout)}
  </>:<>
  <Text style={{fontSize:23,fontWeight:'800',color:c.text}}>{labels[mode]}</Text>
