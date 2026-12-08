@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Image,Pressable,StyleSheet,View,ScrollView} from 'react-native';
 import {Text,TextInput} from './Typography';
+import {Image as ExpoImage} from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';
 import {decode} from 'base64-arraybuffer';
@@ -23,7 +24,7 @@ const bucket='kr-city-media';
 function Photo({entry,c,revision}:{entry:Entry;c:Colors;revision:number}){
  const [url,setUrl]=useState(''),[viewer,setViewer]=useState(false);
  useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const {data,error}=await supabase.storage.from(bucket).createSignedUrl(cityMediaKey(entry.author_id,entry.id),60);if(alive)setUrl(error?'':data?.signedUrl||'');};void load().catch(()=>{});const timer=setInterval(()=>void load().catch(()=>{}),45000);return()=>{alive=false;clearInterval(timer);};},[entry.id,entry.author_id,revision]);
- return url?<><Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><Image source={{uri:url,cache:'reload'}} resizeMode="contain" onError={()=>setUrl('')} style={[s.photo,{backgroundColor:c.line}]}/></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></>:null;
+ return url?<><Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><ExpoImage source={{uri:url}} cachePolicy="none" contentFit="contain" recyclingKey={url} onError={()=>setUrl('')} style={[s.photo,{backgroundColor:c.line}]}/></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></>:null;
 }
 export function CityServices({category,colors:c,onProfile,onChat}:{category:CityCategory;colors:Colors;onProfile:()=>void;onChat?:(id:string)=>void}){
  const [uid,setUid]=useState<string|null>(null),[loading,setLoading]=useState(!!supabase);
