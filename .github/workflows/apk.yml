@@ -24,6 +24,26 @@ jobs:
           java-version: '17'
       - name: Тесты проверки сертификата
         run: python3 scripts/verify-apk-cert.py --self-test
+      - name: Проверка настроек тестового сервера
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          from urllib.parse import urlsplit
+          url = os.environ.get('EXPO_PUBLIC_SUPABASE_URL', '').strip()
+          key = os.environ.get('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', '').strip()
+          if not url and not key:
+              print('::warning::Supabase не настроен: APK будет работать только в гостевом режиме.')
+              sys.exit(0)
+          parsed = urlsplit(url)
+          if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in ('', '/') or re.search(r'\s', url):
+              sys.exit('::error::Проверьте переменную EXPO_PUBLIC_SUPABASE_URL: нужен HTTPS Project URL.')
+          if not re.fullmatch(r'sb_publishable_[A-Za-z0-9_-]+', key):
+              sys.exit('::error::Проверьте EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: нужен публичный ключ sb_publishable_.')
+          print('Настройки тестового Supabase присутствуют; формат URL и публичного ключа проверен.')
+          PY
       - name: Установка зависимостей
         run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - name: Проверка
