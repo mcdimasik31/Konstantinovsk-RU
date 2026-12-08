@@ -3,7 +3,7 @@ import {ActivityIndicator,Alert,AppState,Modal,Pressable,ScrollView,StyleSheet,V
 import {Text,TextInput} from './Typography';
 import {Image as ExpoImage} from 'expo-image';
 import {stableSnapshot} from './technicalLogic';
-import {useNetInfo} from '@react-native-community/netinfo';
+import {useOffline} from './networkStore';
 import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';
 import {File} from 'expo-file-system';
@@ -42,7 +42,7 @@ function Attachment({entry,c}:{entry:Entry;c:Colors}){
 }
 export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRequest,onRefreshDone,onProfile}:{colors:Colors;visible:boolean;composeRequest:number;searchRequest:number;refreshRequest:number;onRefreshDone:()=>void;onProfile:()=>void}){
  const client=supabase;
- const net=useNetInfo(),offline=net.isConnected===false||net.isInternetReachable===false;
+ const offline=useOffline();
  const offlineRef=useRef(offline);offlineRef.current=offline;
  const wasOffline=useRef(offline);
  const [uid,setUid]=useState<string|null>(null),[authLoading,setAuthLoading]=useState(!!client),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[section,setSection]=useState<Section>('all'),[query,setQuery]=useState(''),[search,setSearch]=useState(false),[rows,setRows]=useState<Entry[]>([]),[more,setMore]=useState(false),[offset,setOffset]=useState(0),[draft,setDraft]=useState<Draft|null>(null),[commentPost,setCommentPost]=useState<Entry|null>(null),[comments,setComments]=useState<Comment[]>([]),[comment,setComment]=useState(''),[commentOffset,setCommentOffset]=useState(0),[commentMore,setCommentMore]=useState(false),[report,setReport]=useState<Entry|null>(null),[reason,setReason]=useState('');
