@@ -7,3 +7,6 @@ export const chatMediaKey=(uid:string,id:string,kind:ChatKind)=>uid+'/'+id+'/'+(
 export const chatMime=(kind:ChatKind)=>({image:'image/jpeg',video:'video/mp4',voice:'audio/mp4',text:'text/plain'}[kind]);
 export const chatKindLabel=(kind:string)=>({image:'Фото',video:'Видео',voice:'Голосовое сообщение',text:'Сообщение'}[kind]||'Сообщение');
 export function mergeMessages<T extends {id:string;seq:number}>(old:T[],next:T[]):T[]{return Array.from(new Map(old.concat(next).map(x=>[x.id,x])).values()).sort((a,b)=>a.seq-b.seq);}
+
+export const chatAwayFromLatest=(offset:number)=>Number.isFinite(offset)&&offset>100;
+export const canDeleteForAll=(sender:string,viewer:string)=>sender===viewer;
