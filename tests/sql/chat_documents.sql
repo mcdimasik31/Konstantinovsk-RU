@@ -13,14 +13,14 @@ select public.kr_chat_open('00000000-0000-0000-0000-000000000822') as cid \gset
 select set_config('test.cid', :'cid',true);
 select public.kr_chat_send(current_setting('test.cid')::uuid,'Hello','text',null) as mid \gset
 select set_config('test.mid', :'mid',true);
-select public.kr_chat_send(current_setting('test.cid')::uuid,'','document',null) as voice \gset
-select set_config('test.voice', :'document',true);
+select public.kr_chat_send(current_setting('test.cid')::uuid,'','document',null) as document \gset
+select set_config('test.document', :'document',true);
 do $$ begin
  if (select count(*) from public.kr_chat_messages(current_setting('test.cid')::uuid,null))<>1 then raise exception 'draft leaked';end if;
- begin perform public.kr_chat_publish(current_setting('test.voice')::uuid);raise exception 'missing file allowed';exception when raise_exception then if sqlerrm<>'Файл не загружен' then raise;end if;end;
+ begin perform public.kr_chat_publish(current_setting('test.document')::uuid);raise exception 'missing file allowed';exception when raise_exception then if sqlerrm<>'Файл не загружен' then raise;end if;end;
 end $$;
-insert into storage.objects(bucket_id,name) values('kr-chat-media',auth.uid()::text||'/'||current_setting('test.voice')||'/document.pdf');
-select public.kr_chat_publish(current_setting('test.voice')::uuid);
+insert into storage.objects(bucket_id,name) values('kr-chat-media',auth.uid()::text||'/'||current_setting('test.document')||'/document.pdf');
+select public.kr_chat_publish(current_setting('test.document')::uuid);
 select public.kr_chat_create('Test group') as gid \gset
 select set_config('test.gid', :'gid',true);
 select public.kr_chat_send(current_setting('test.gid')::uuid,'Before joining','text',null);
