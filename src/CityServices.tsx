@@ -7,6 +7,7 @@ import {supabase} from './backend';
 import {categories,hasPrice,parsePrice,validDraft,cityMediaKey} from './cityLogic';
 import type {CityCategory,CityDraft} from './cityLogic';
 import type {Colors} from './designTheme';
+import {CategoryGroup,CategoryRow,FilterStrip} from './CategoryUI';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Entry={id:string;author_id:string;author_name:string;username:string;category:CityCategory;subtype:string;title:string;description:string;price:number|null;address:string;event_date:string|null;contact:string;photo:boolean;state:string;created_at:string;saved:boolean;supported:boolean;support_count:number};
 type Section='all'|'mine'|'saved';
@@ -66,9 +67,9 @@ function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors
  {(photo||edit?.photo&&!dropPhoto)&&button('Убрать фото',()=>{setPhoto(null);setDropPhoto(true);})}
  {button(edit&&edit.state!=='draft'?'Сохранить':'Опубликовать',submit,true,!validDraft(category,form))}{button('Отмена',cancel)}</View>:report?<View style={card}>{heading('Жалоба')}{input('Причина жалобы',reason,setReason,500,true)}{button('Отправить',()=>action(report,'report',reason),true,reason.trim().length<5)}{button('Отмена',()=>setReport(null))}</View>:<>
  {button('＋ Создать запись',()=>start(),true)}
- <View style={s.row}>{(['all','mine','saved'] as const).map((v,i)=><View key={v}>{button(['Все','Мои','Избранное'][i],()=>{setSection(v);setRows([]);void run(()=>load(v));},section===v)}</View>)}</View>
+ <FilterStrip c={c} disabled={busy} items={(['all','mine','saved'] as const).map((v,i)=>({key:v,label:['Все','Мои','Избранное'][i],selected:section===v,onPress:()=>{setSection(v);setRows([]);void run(()=>load(v));}}))}/>
  {input('Поиск по названию, описанию или адресу',query,setQuery,100)}{button('Найти / обновить',()=>void run(()=>load()))}
- <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>{[['','Все типы'],...Object.entries(meta.types)].map(([v,label])=><View key={v}>{button(label,()=>{setSub(v);setRows([]);void run(()=>load(section,query,v));},sub===v)}</View>)}</ScrollView>
+ <CategoryGroup c={c} title="Категории">{[['','Все типы'],...Object.entries(meta.types)].map(([v,label],i,a)=><CategoryRow key={v} c={c} icon={category} label={label} selected={sub===v} last={i===a.length-1} disabled={busy} onPress={()=>{setSub(v);setRows([]);void run(()=>load(section,query,v));}}/>)}</CategoryGroup>
  <View style={s.row}>{button('Новые',()=>{setSort('new');void run(()=>load(section,query,sub,'new'));},sort==='new')}{hasPrice(category)&&button('Сначала дешевле',()=>{setSort('price_low');void run(()=>load(section,query,sub,'price_low'));},sort==='price_low')}{hasPrice(category)&&button('Сначала дороже',()=>{setSort('price_high');void run(()=>load(section,query,sub,'price_high'));},sort==='price_high')}{category==='events'&&button('По дате события',()=>{setSort('date');void run(()=>load(section,query,sub,'date'));},sort==='date')}</View>
  {rows.map(v=><View key={v.id} style={card}>{text((meta.types[v.subtype]||v.subtype)+' · '+(v.state==='draft'?'Черновик':v.state==='closed'?'Закрыто':'Активно'),true)}{heading(v.title)}{v.photo&&<Photo entry={v} c={c} revision={revision}/>}
  {v.price!==null&&heading(Number(v.price).toLocaleString('ru-RU')+' ₽')}{text(v.description)}{!!v.event_date&&text('Дата: '+v.event_date)}{!!v.address&&text('Адрес: '+v.address)}{!!v.contact&&text('Связь: '+v.contact)}{text(v.author_name+' @'+v.username,true)}

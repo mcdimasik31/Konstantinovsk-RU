@@ -7,6 +7,7 @@ import {supabase} from './backend';
 import {friendAction,mediaPath,profileSections,validSearch,validStatus,validVerification} from './profileLogic';
 import type {Person,Section,Visibility} from './profileLogic';
 import type {Colors} from './designTheme';
+import {CategoryGroup,CategoryRow} from './CategoryUI';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Extra={status:string;visibility:Visibility;discoverable:boolean;avatar:boolean;cover:boolean;verified:boolean};
 type Stats={friends:number;followers:number;following:number;incoming:number;verification:string;can_review:boolean};
@@ -16,7 +17,7 @@ const counts:Stats={friends:0,followers:0,following:0,incoming:0,verification:'n
 const bucket='kr-profile-media';
 const logo=require('../assets/icon.png');
 const visibilityNames:Record<Visibility,string>={members:'Участники сети',friends:'Только друзья',private:'Только я'};
-function Media({id,kind,enabled,c,revision=0}:{id:string;kind:'avatar'|'cover';enabled:boolean;c:Colors;revision?:number}){
+export function ProfileMedia({id,kind,enabled,c,revision=0}:{id:string;kind:'avatar'|'cover';enabled:boolean;c:Colors;revision?:number}){
  const [url,setUrl]=useState<string|null>(null);
  useEffect(()=>{setUrl(null);if(!supabase||!enabled)return;const client=supabase;let alive=true;
   const refresh=async()=>{try{const {data,error}=await client.storage.from(bucket).createSignedUrl(mediaPath(id,kind),60);if(alive)setUrl(error?null:data?.signedUrl||null);}catch{if(alive)setUrl(null);}};
@@ -26,14 +27,15 @@ function Media({id,kind,enabled,c,revision=0}:{id:string;kind:'avatar'|'cover';e
  if(kind==='cover')return url?<Image source={{uri:url,cache:'reload'}} style={s.cover}/>:<View style={[s.cover,{backgroundColor:c.line,justifyContent:'center',alignItems:'center'}]}><Text style={{color:c.muted}}>K.RU</Text></View>;
  return <Image source={url?{uri:url,cache:'reload'}:logo} style={s.avatar}/>;
 }
-export function ProfilePro({uid,colors:c}:{uid:string;colors:Colors}){
- const [extra,setExtra]=useState<Extra>(initial),[draft,setDraft]=useState<Extra>(initial),[stats,setStats]=useState<Stats>(counts),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0),[section,setSection]=useState<Section>('search'),[query,setQuery]=useState(''),[rows,setRows]=useState<Person[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[reason,setReason]=useState(''),[queue,setQueue]=useState<Review[]>([]),[reviewOpen,setReviewOpen]=useState(false);
+export type ProfileArea='appearance'|'privacy'|'people'|'blocked'|'verification';
+export function ProfilePro({uid,colors:c,area='appearance'}:{uid:string;colors:Colors;area?:ProfileArea}){
+ const [extra,setExtra]=useState<Extra>(initial),[draft,setDraft]=useState<Extra>(initial),[stats,setStats]=useState<Stats>(counts),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0),[section,setSection]=useState<Section>(area==='blocked'?'blocked':'search'),[query,setQuery]=useState(''),[rows,setRows]=useState<Person[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[reason,setReason]=useState(''),[queue,setQueue]=useState<Review[]>([]),[reviewOpen,setReviewOpen]=useState(false);
  const lock=useRef(false),active=useRef(true);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  const client=supabase;
  const run=async(fn:()=>Promise<void>)=>{if(!client||lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();}catch(e){if(active.current){const x=e as {code?:string;message?:string};setError(x?.code==='42703'||x?.code==='PGRST202'?'Установите миграцию Профили PRO (002_profiles_pro.sql).':x?.message==='Фото превышает 5 МБ'?'Фото превышает 5 МБ.':'Операция не выполнена. Проверьте соединение и настройки сервера.');}}finally{lock.current=false;if(active.current)setBusy(false);}};
  async function refresh(){if(!client)return;const [p,n]=await Promise.all([client.from('kr_profiles').select('status,visibility,discoverable,avatar,cover,verified').eq('id',uid).single(),client.rpc('kr_profile_stats')]);if(p.error)throw p.error;if(n.error)throw n.error;if(!active.current)return;const v=p.data as Extra;setExtra(v);setDraft(v);setStats(n.data as Stats);setLoaded(true);}
- useEffect(()=>{void run(refresh);},[uid]);
+ useEffect(()=>{void run(async()=>{await refresh();if(area==='blocked')await list('blocked');});},[uid]);
  async function list(next:Section=section,offset=0){if(!client)return;if(next==='search'&&!validSearch(query)){setRows([]);setMore(false);setPage(0);return;}const {data,error:e}=await client.rpc('kr_people',{section:next,query:query.trim(),page_offset:offset});if(e)throw e;const items=(data||[]) as Person[];setRows(prev=>offset?Array.from(new Map(prev.concat(items).map(item=>[item.id,item])).values()):items);setPage(offset);setMore(items.length===30);}
  const changeSection=(next:Section)=>{setSection(next);setRows([]);setMore(false);setPage(0);void run(()=>list(next));};
  const save=()=>void run(async()=>{if(!client||!validStatus(draft.status))return;const {error:e}=await client.from('kr_profiles').update({status:draft.status.trim(),visibility:draft.visibility,discoverable:draft.discoverable}).eq('id',uid);if(e)throw e;await refresh();await list();});
@@ -58,34 +60,38 @@ export function ProfilePro({uid,colors:c}:{uid:string;colors:Colors}){
  const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} maxLength={maxLength} multiline={multiline} editable={!busy} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle}]}/>;
  if(!loaded)return <View style={s.group}>{heading('Профили PRO')}{busy?<Skeleton c={c} rows={1}/>:button('Загрузить профиль',()=>void run(refresh))}{!!error&&text(error,true)}</View>;
  return <View style={s.group}>
- {heading('Мой профиль PRO')}
- <Media id={uid} kind="cover" enabled={extra.cover} c={c} revision={revision}/>
- <View style={s.row}><Media id={uid} kind="avatar" enabled={extra.avatar} c={c} revision={revision}/><View style={{flex:1,gap:5}}>{extra.verified&&text('✓ Подтверждённый профиль')}{text(extra.status||'Статус не установлен',true)}</View></View>
+ {area==='appearance'&&<>{heading('Внешний вид профиля')}
+ <ProfileMedia id={uid} kind="cover" enabled={extra.cover} c={c} revision={revision}/>
+ <View style={s.row}><ProfileMedia id={uid} kind="avatar" enabled={extra.avatar} c={c} revision={revision}/><View style={{flex:1,gap:5}}>{extra.verified&&text('✓ Подтверждённый профиль')}{text(extra.status||'Статус не установлен',true)}</View></View>
  <View style={s.row}>{button('Аватар',()=>upload('avatar'))}{button('Обложка',()=>upload('cover'))}</View>
  {extra.avatar&&button('Удалить аватар',()=>remove('avatar'))}{extra.cover&&button('Удалить обложку',()=>remove('cover'))}
  <View style={{flexDirection:'row',gap:6}}>{[['Друзья',stats.friends],['Подписчики',stats.followers],['Подписки',stats.following]].map(([label,count])=><View key={label} style={{flex:1,backgroundColor:c.soft,borderRadius:16,padding:10,alignItems:'center',gap:4}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>{count}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{color:c.muted,fontSize:11}}>{label}</Text></View>)}</View>
- {heading('Статус и приватность')}
+ </>}
+ {area==='privacy'&&<>{heading('Статус и приватность')}
  {input('Личный статус',draft.status,v=>setDraft(p=>({...p,status:v})),100)}
- {(['members','friends','private'] as const).map(v=><View key={v}>{button((draft.visibility===v?'✓ ':'')+visibilityNames[v],()=>setDraft(p=>({...p,visibility:v})),draft.visibility===v)}</View>)}
- {button((draft.discoverable?'✓ ':'')+'Показывать меня в поиске',()=>setDraft(p=>({...p,discoverable:!p.discoverable})),draft.discoverable)}
+ <CategoryGroup c={c} title="Кто видит профиль">{(['members','friends','private'] as const).map((v,i)=><CategoryRow key={v} c={c} icon="shield" label={visibilityNames[v]} selected={draft.visibility===v} disabled={busy} last={i===2} onPress={()=>setDraft(p=>({...p,visibility:v}))}/>)}</CategoryGroup>
+ <CategoryGroup c={c} title="Поиск"><CategoryRow c={c} icon="search" label="Показывать меня в поиске" value={draft.discoverable?'Вкл.':'Выкл.'} selected={draft.discoverable} disabled={busy} last onPress={()=>setDraft(p=>({...p,discoverable:!p.discoverable}))}/></CategoryGroup>
  {text('Скрытый профиль не участвует в поиске. Для режима «Только друзья» в поиске видны лишь имя, ник и значок.',true)}
  {button('Сохранить настройки',save,true,!validStatus(draft.status))}
- {heading('Земляки и связи')}
- <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{gap:6}}>{profileSections.map(([v,label])=><View key={v}>{button(label+(v==='incoming'&&stats.incoming?' '+stats.incoming:''),()=>changeSection(v),section===v)}</View>)}</ScrollView>
+ </>}
+ {(area==='people'||area==='blocked')&&<>{heading(area==='blocked'?'Чёрный список':'Земляки и связи')}
+ {area==='people'&&<CategoryGroup c={c} title="Категории">{profileSections.filter(([v])=>v!=='blocked').map(([v,label],i)=><CategoryRow key={v} c={c} icon={v==='search'?'search':'communities'} label={label} value={v==='incoming'&&stats.incoming?String(stats.incoming):undefined} selected={section===v} last={i===5} disabled={busy} onPress={()=>changeSection(v)}/>)}</CategoryGroup>}
  {section==='search'&&<>{input('Имя или @username',query,v=>{setQuery(v);setRows([]);setMore(false);},70)}{button('Найти жителей',()=>void run(()=>list('search')),true,!validSearch(query))}</>}
  {section!=='search'&&button('Обновить список',()=>void run(()=>list()))}
  {!rows.length&&!busy&&text(section==='search'?'Введите минимум два символа и нажмите «Найти жителей».':'Список пуст.',true)}
  {rows.map(p=>{const action=friendAction(p.friend_state);return <View key={p.id} style={[s.person,{borderColor:c.line}]}>
- <View style={s.row}><Media id={p.id} kind="avatar" enabled={p.avatar&&!p.blocked} c={c}/><View style={{flex:1}}>{text(p.display_name+(p.verified?' ✓':''))}{text('@'+p.username,true)}</View></View>
- {p.full_profile&&!p.blocked&&<>{p.cover&&<Media id={p.id} kind="cover" enabled c={c}/>} {!!p.status&&text(p.status)}{!!p.bio&&text(p.bio,true)}</>}
+ <View style={s.row}><ProfileMedia id={p.id} kind="avatar" enabled={p.avatar&&!p.blocked} c={c}/><View style={{flex:1}}>{text(p.display_name+(p.verified?' ✓':''))}{text('@'+p.username,true)}</View></View>
+ {p.full_profile&&!p.blocked&&<>{p.cover&&<ProfileMedia id={p.id} kind="cover" enabled c={c}/>} {!!p.status&&text(p.status)}{!!p.bio&&text(p.bio,true)}</>}
  {!p.full_profile&&!p.blocked&&text('Данные профиля ограничены настройками приватности.',true)}
  {p.blocked?button('Разблокировать',()=>act(p,'unblock')):<>{button(p.following?'Отписаться':'Подписаться',()=>act(p,p.following?'unfollow':'follow'))}{button(action.label,()=>act(p,action.operation))}{p.friend_state==='incoming'&&button('Отклонить заявку',()=>act(p,'remove_friend'))}{button('Заблокировать',()=>confirm(p))}</>}
  </View>;})}
  {more&&button('Загрузить ещё',()=>void run(()=>list(section,page+30)))}
- {heading('Верификация')}
+ </>}
+ {area==='verification'&&<>{heading('Верификация')}
  {text(extra.verified?'✓ Профиль подтверждён':stats.verification==='pending'?'Заявка на рассмотрении':stats.verification==='rejected'?'Заявка отклонена. Повторная подача через 24 часа.':'Подайте заявку на проверку аккаунта.',true)}
  {!extra.verified&&stats.verification!=='pending'&&<>{input('Причина верификации (без паспортов и документов)',reason,setReason,500,true)}{button('Отправить заявку',request,true,!validVerification(reason))}</>}
  {stats.can_review&&<>{heading('Верификация · управление')}{button(reviewOpen?'Обновить заявки':'Открыть заявки',()=>{setReviewOpen(true);void run(loadQueue);})}{reviewOpen&&queue.map(v=><View key={v.id} style={[s.person,{borderColor:c.line}]}>{text(v.display_name+' @'+v.username)}{text(v.reason,true)}{button('Подтвердить',()=>Alert.alert('Верификация','Подтвердить этот профиль?',[{text:'Отмена'},{text:'Подтвердить',onPress:()=>review(v.id,true)}]),true)}{button('Отклонить',()=>review(v.id,false))}</View>)}</>}
+ </>}
  {busy&&<ActivityIndicator color={c.muted}/>}
  {!!error&&<Text accessibilityLiveRegion="polite" style={{color:c.text}}>{error}</Text>}
  </View>;

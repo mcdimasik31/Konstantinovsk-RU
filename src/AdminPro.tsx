@@ -4,6 +4,8 @@ import {supabase,checkAuthConnection} from './backend';
 import {canTarget,canSetRole,ranks,roleNames,validReason,validAnnouncement} from './adminLogic';
 import type {Role} from './adminLogic';
 import type {Colors} from './designTheme';
+import {CategoryGroup,CategoryRow} from './CategoryUI';
+import type {IconName} from './Icons';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Status={role:Role;suspended:boolean;reason:string;expires_at:string|null};
 type User={id:string;display_name:string;username:string;role:Role;verified:boolean;suspended:boolean;expires_at:string|null};
@@ -26,12 +28,12 @@ export function AdminPro({uid,colors:c}:{uid:string;colors:Colors}){
  useEffect(()=>{if(!supabase)return;const client=supabase;let alive=true;const refresh=async()=>{try{const {data,error:e}=await client.rpc('kr_account_status');if(e)throw e;if(alive){setStatus(data as Status);setError('');if((data as Status).suspended||(data as Status).role==='member')setOpen(false);}}catch{if(alive){setStatus(null);setOpen(false);setError('Не удалось проверить статус аккаунта.');}}};void refresh();const timer=setInterval(()=>{if(AppState.currentState==='active')void refresh();},15000);const sub=AppState.addEventListener('change',v=>{if(v==='active')void refresh();});return()=>{alive=false;clearInterval(timer);sub.remove();};},[uid]);
  if(status?.suspended)return <View style={[s.card,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'800',fontSize:18}}>Аккаунт ограничен</Text><Text style={{color:c.text}}>{status.reason}</Text><Text style={{color:c.muted}}>{status.expires_at?'До '+new Date(status.expires_at).toLocaleString('ru-RU'):'Бессрочно'}</Text></View>;
  if(!status||status.role==='member')return error?<Text style={{color:c.muted,fontSize:12}}>{error}</Text>:null;
- return <View style={{gap:8}}><Button c={c} label={'Администрирование · '+roleNames[status.role]} onPress={()=>setOpen(true)} primary/>
+ return <View style={{gap:8}}><CategoryGroup c={c} title="Управление"><CategoryRow c={c} icon="shield" label="Администрирование" detail={roleNames[status.role]} last onPress={()=>setOpen(true)}/></CategoryGroup>
  <Modal visible={open} animationType="slide" onRequestClose={()=>setOpen(false)}><View style={{flex:1,paddingTop:32,backgroundColor:c.bg}}><Panel uid={uid} role={status.role} c={c} close={()=>setOpen(false)}/></View></Modal></View>;
 }
 function Panel({uid,role,c,close}:{uid:string;role:Role;c:Colors;close:()=>void}){
  const client=supabase!;
- const [tab,setTab]=useState<Tab>('stats'),[query,setQuery]=useState(''),[kind,setKind]=useState<'post'|'city'|'community'>('post'),[stats,setStats]=useState<Record<string,number|string>>({}),[users,setUsers]=useState<User[]>([]),[reports,setReports]=useState<Report[]>([]),[content,setContent]=useState<Content[]>([]),[reviews,setReviews]=useState<Review[]>([]),[history,setHistory]=useState<History[]>([]),[announcements,setAnnouncements]=useState<Announcement[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[pending,setPending]=useState<Pending|null>(null),[reason,setReason]=useState(''),[title,setTitle]=useState(''),[body,setBody]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[diagnostic,setDiagnostic]=useState('');
+ const [menu,setMenu]=useState(true),[tab,setTab]=useState<Tab>('stats'),[query,setQuery]=useState(''),[kind,setKind]=useState<'post'|'city'|'community'>('post'),[stats,setStats]=useState<Record<string,number|string>>({}),[users,setUsers]=useState<User[]>([]),[reports,setReports]=useState<Report[]>([]),[content,setContent]=useState<Content[]>([]),[reviews,setReviews]=useState<Review[]>([]),[history,setHistory]=useState<History[]>([]),[announcements,setAnnouncements]=useState<Announcement[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[pending,setPending]=useState<Pending|null>(null),[reason,setReason]=useState(''),[title,setTitle]=useState(''),[body,setBody]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[diagnostic,setDiagnostic]=useState('');
  const lock=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const call=async(name:string,args:Record<string,unknown>={})=>{const {data,error:e}=await client.rpc(name,args);if(e)throw e;return data;};
@@ -57,9 +59,9 @@ function Panel({uid,role,c,close}:{uid:string;role:Role;c:Colors;close:()=>void}
  const labels:Record<string,string>={profiles:'Профили',new_week:'Новые за 7 дней',posts:'Публикации',communities:'Сообщества',city:'Городские записи',suspended:'Ограниченные аккаунты',reports:'Нерассмотренные жалобы',server_time:'Время сервера'};
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12,paddingBottom:30}}>
  <View style={s.row}>{heading('Администрирование PRO')}{btn('Закрыть',close)}</View>{text(roleNames[role],true)}
- <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>{tabs.map(([v,label])=><View key={v}>{btn(label,()=>{setTab(v);setQuery('');setPending(null);void run(()=>load(v,0,kind,''));},tab===v)}</View>)}</ScrollView>
+ {menu?<CategoryGroup c={c} title="Разделы управления">{tabs.map(([v,label],i)=><CategoryRow key={v} c={c} icon={(({stats:'grid',users:'communities',reports:'flag',content:'image',verify:'check',history:'refresh',announcements:'bell'}) as Record<Tab,IconName>)[v]} label={label} last={i===tabs.length-1} disabled={busy} onPress={()=>{setTab(v);setQuery('');setPending(null);setMenu(false);void run(()=>load(v,0,kind,''));}}/>)}</CategoryGroup>:<>{btn('← Разделы управления',()=>{setMenu(true);setPending(null);})}{heading(tabs.find(([v])=>v===tab)?.[1]||'Управление')}</>}
  {busy&&<ActivityIndicator color={c.muted}/>} {!!error&&text(error,true)}
- {pending?<View style={card}>{heading(pending.label)}{input('Причина действия (обязательно)',reason,setReason,500,true)}{btn('Подтвердить',()=>void run(async()=>{await call(pending.rpc,{...pending.args,reason_text:reason.trim()});setPending(null);await load();}),true,!validReason(reason))}{btn('Отмена',()=>setPending(null))}</View>:<>
+ {!menu&&(pending?<View style={card}>{heading(pending.label)}{input('Причина действия (обязательно)',reason,setReason,500,true)}{btn('Подтвердить',()=>void run(async()=>{await call(pending.rpc,{...pending.args,reason_text:reason.trim()});setPending(null);await load();}),true,!validReason(reason))}{btn('Отмена',()=>setPending(null))}</View>:<>
  {btn('Обновить',()=>void run(()=>load()))}
  {tab==='stats'&&<>{Object.entries(stats).map(([k,v])=><View style={card} key={k}>{text(labels[k]||k,true)}{heading(String(v))}</View>)}{btn('Проверить Auth API',()=>void run(async()=>setDiagnostic(await checkAuthConnection())))}{!!diagnostic&&text(diagnostic,true)}</>}
  {(tab==='users'||tab==='content')&&<>{input('Поиск',query,setQuery,100)}{btn('Найти',()=>void run(()=>load()),true)}</>}
@@ -72,7 +74,7 @@ function Panel({uid,role,c,close}:{uid:string;role:Role;c:Colors;close:()=>void}
  {tab==='history'&&history.map(v=><View key={v.id} style={card}>{heading(v.action)}{text('Цель: '+v.target,true)}{text('Администратор: '+(v.actor||'Удалённый аккаунт'),true)}{!!v.reason&&text(v.reason)}{text(new Date(v.created_at).toLocaleString('ru-RU'),true)}</View>)}
  {tab==='announcements'&&<><View style={card}>{input('Заголовок',title,setTitle,100)}{input('Текст объявления',body,setBody,2000,true)}{btn('Опубликовать',()=>void run(async()=>{await call('kr_admin_announce',{title_text:title,body_text:body});setTitle('');setBody('');await load();}),true,!validAnnouncement(title,body))}</View>{announcements.map(v=><View key={v.id} style={card}>{heading(v.title)}{text(v.body)}{btn('Снять с публикации',()=>Alert.alert('Объявление','Снять с публикации?',[{text:'Отмена'},{text:'Снять',onPress:()=>void run(async()=>{await call('kr_admin_retract',{item_id:v.id});await load();})}]))}</View>)}</>}
  {tab!=='stats'&&<View style={s.row}>{page>0&&btn('← Назад',()=>void run(()=>load(tab,Math.max(0,page-(tab==='users'||tab==='content'?30:40)))))}{more&&btn('Далее →',()=>void run(()=>load(tab,page+(tab==='users'||tab==='content'?30:40))))}</View>}
- </>}
+ </>)}
  </ScrollView>;
 }
 const s=StyleSheet.create({row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},card:{borderWidth:1,borderRadius:22,padding:16,gap:12},button:{minHeight:44,borderWidth:1,borderRadius:12,padding:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16}});

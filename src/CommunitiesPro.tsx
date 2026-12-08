@@ -7,6 +7,7 @@ import {supabase} from './backend';
 import {kinds,normalizeSlug,validCommunity,validCommunityPost,canManage,canConfigure,canPublish,communityMediaKey} from './communityLogic';
 import type {CommunityKind,CommunityPrivacy,CommunityRole} from './communityLogic';
 import type {Colors} from './designTheme';
+import {CategoryGroup,CategoryRow} from './CategoryUI';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Community={id:string;name:string;slug:string;description:string;kind:CommunityKind;privacy:CommunityPrivacy;avatar:boolean;cover:boolean;member_count:number;my_role:CommunityRole|null;my_state:string|null;can_read:boolean};
 type Member={id:string;display_name:string;username:string;role:CommunityRole;state:string};
@@ -77,7 +78,7 @@ function CommunitySession({uid,c}:{uid:string;c:Colors}){
  {posts.map(p=><View key={p.id} style={card}>{p.pinned&&text('📌 Закреплено',true)}{heading(p.author_name)}{text(new Date(p.created_at).toLocaleString('ru-RU')+(p.edited?' · изменено':''),true)}{text(p.body)}{active.my_state==='active'&&<View style={s.row}>{p.author_id===uid&&button('Изменить',()=>{setEditing(p);setBody(p.body);})}{(p.author_id===uid||canManage(active.my_role))&&button('Удалить',()=>confirm('Удаление','Скрыть эту запись для всех?',()=>postAction(p,'delete')))}{canManage(active.my_role)&&button(p.pinned?'Открепить':'Закрепить',()=>postAction(p,p.pinned?'unpin':'pin'))}</View>}</View>)}{!posts.length&&text('Пока нет публикаций.',true)}{postMore&&button('Ещё записи',()=>void run(()=>loadPosts(active,postPage+20)))}</>:text('Публикации доступны после принятия заявки.',true)}
  </>:<>
  {button('＋ Создать сообщество',()=>{setDraft(initial);setForm('create');},true)}
- <View style={s.row}>{['all','mine','managed'].map((v,i)=><View key={v}>{button(['Каталог','Мои','Управление'][i],()=>{setSection(v);setRows([]);void run(()=>catalog(v));},section===v)}</View>)}</View>
+ <CategoryGroup c={c} title="Сообщества">{['all','mine','managed'].map((v,i)=><CategoryRow key={v} c={c} icon={i===2?'shield':'communities'} label={['Каталог','Мои сообщества','Управление'][i]} selected={section===v} disabled={busy} last={i===2} onPress={()=>{setSection(v);setRows([]);void run(()=>catalog(v));}}/>)}</CategoryGroup>
  {input('Поиск по названию или адресу',query,setQuery,100)}{button('Найти',()=>void run(()=>catalog()))}
  {rows.map(v=><Pressable key={v.id} style={card} disabled={busy} onPress={()=>void run(()=>enter(v))}><View style={s.row}>{v.avatar&&<Photo id={v.id} kind="avatar" c={c} revision={revision}/>}<View style={{flex:1}}>{heading(v.name)}{text('@'+v.slug+' · '+kinds[v.kind],true)}</View></View>{text(v.description,true)}{text((v.privacy==='open'?'Открытое':'Закрытое')+' · '+v.member_count+' участников',true)}</Pressable>)}
  {!rows.length&&!busy&&<EmptyState c={c} icon="communities" title="Сообщества не найдены" description="Измени запрос или создай собственную группу."/>}{more&&button('Загрузить ещё',()=>void run(()=>catalog(section,query,page+30)))}

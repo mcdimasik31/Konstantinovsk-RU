@@ -10,6 +10,7 @@ import {supabase} from './backend';
 import {validMessage,validGroupTitle,validChatBytes,chatMediaKey,chatMime,chatKindLabel,mergeMessages} from './chatLogic';
 import type {ChatKind} from './chatLogic';
 import type {Colors} from './designTheme';
+import {CategoryGroup,CategoryRow,SectionHeading} from './CategoryUI';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Chat={id:string;kind:'direct'|'group';title:string;owner_id:string;unread:number;last_body:string;last_kind:string;last_at:string|null;member_count:number};
 type Message={id:string;seq:number;sender_id:string;sender_name:string;body:string;kind:ChatKind;media_key:string;reply_body:string|null;reply_name:string|null;sent_at:string;edited:boolean;read_by:number};
@@ -79,9 +80,11 @@ function ChatSession({uid,c}:{uid:string;c:Colors}){
  const card=[s.card,{backgroundColor:c.card,borderColor:c.line}];
  return <View style={{gap:12}}>
  {text(connected?'Синхронизация подключена':'Проверка новых сообщений каждые 5 секунд',true)}
- <View style={s.row}>{button('Новый чат',()=>void run(async()=>{await loadFriends();setSetup(true);}),true)}{button('Обновить',()=>void run(async()=>{await list();}))}</View>
+ <CategoryGroup c={c} title="Общение"><CategoryRow c={c} icon="plus" label="Новый чат" detail="Личный диалог или группа" disabled={busy} onPress={()=>void run(async()=>{await loadFriends();setSetup(true);})}/><CategoryRow c={c} icon="refresh" label="Обновить" last disabled={busy} onPress={()=>void run(async()=>{await list();})}/></CategoryGroup>
  {busy&&<ActivityIndicator color={c.muted}/>} {!!error&&text(error,true)}
+ {!!invitations.length&&<SectionHeading c={c} title="Приглашения"/>}
  {invitations.map(i=><View key={i.id} style={card}>{text('Приглашение: '+i.title)}{text('От '+i.inviter_name,true)}<View style={s.row}>{button('Принять',()=>void run(async()=>{await call('kr_chat_invitation_answer',{cid:i.id,accept:true});await enterId(i.id);}),true)}{button('Отклонить',()=>void run(async()=>{await call('kr_chat_invitation_answer',{cid:i.id,accept:false});await list();}))}</View></View>)}
+ <SectionHeading c={c} title="Мои диалоги"/>
  {!chats.length&&!busy&&<EmptyState c={c} icon="chat" title="Пока нет диалогов" description="Добавь земляков в друзья и начни общение."/>}
  {chats.map(chat=><Pressable key={chat.id} style={card} disabled={busy} onPress={()=>void run(()=>enter(chat))}><View style={{flexDirection:'row',gap:12,alignItems:'center'}}><Avatar c={c} name={chat.title} size={50}/><View style={{flex:1,gap:5}}><Text numberOfLines={1} style={{color:c.text,fontSize:16,fontWeight:'800'}}>{chat.title}</Text><Text numberOfLines={2} style={{color:c.muted,fontSize:13,lineHeight:18}}>{chat.last_body||(chat.last_kind?chatKindLabel(chat.last_kind):'Пока нет сообщений')}</Text>{chat.kind==='group'&&text('Участников: '+chat.member_count,true)}</View>{chat.unread>0&&<View style={{backgroundColor:c.accent,borderRadius:14,minWidth:26,padding:6,alignItems:'center'}}><Text style={{color:c.inverse,fontSize:12,fontWeight:'800'}}>{chat.unread>99?'99+':chat.unread}</Text></View>}</View></Pressable>)}
  <Modal visible={setup} animationType="slide" onRequestClose={()=>{if(!busy)setSetup(false);}}><View style={[s.modal,{backgroundColor:c.bg}]}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.pad}>{text('Новый диалог · друзья')}{friends.map(f=><View key={f.id}>{button(f.display_name+' @'+f.username,()=>void run(async()=>enterId(await call('kr_chat_open',{target_id:f.id}) as string)))}</View>)}{text('Новая группа')}{input('Название группы',groupTitle,setGroupTitle,70)}{button('Создать группу',()=>void run(async()=>{const id=await call('kr_chat_create',{title_text:groupTitle}) as string;setGroupTitle('');await enterId(id);}),true,!validGroupTitle(groupTitle))}{!!error&&text(error,true)}{button('Закрыть',()=>setSetup(false))}</ScrollView></View></Modal>

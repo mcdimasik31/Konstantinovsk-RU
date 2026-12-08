@@ -7,6 +7,7 @@ import {useVideoPlayer,VideoView} from 'expo-video';
 import {decode} from 'base64-arraybuffer';
 import {supabase} from './backend';
 import {isNetworkError} from './technicalLogic';
+import {FilterStrip} from './CategoryUI';
 import {audienceLabels,parsePoll,validPoll,validPost,mediaKey,validComment,validMediaSize,maxMediaBytes,textParts} from './publicationLogic';
 import type {Audience,MediaKind} from './publicationLogic';
 import type {Colors} from './designTheme';
@@ -65,7 +66,7 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,onProfile
  if(!client||!uid)return <View style={boxStyle}>{text('Городская лента')}{text('Войдите в аккаунт и создайте профиль, чтобы читать и публиковать записи. Тестовая сеть не предназначена для реальных персональных данных.',true)}{button('Перейти в профиль',onProfile,true)}</View>;
  return <View style={{gap:12}}>
  {button('Что нового у тебя?  ＋',()=>setDraft({...empty}),true)}
- <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8}}>{sections.map(([key,label])=><View key={key}>{button(label,()=>{setSection(key);setRows([]);setMore(false);void run(()=>load(key));},section===key)}</View>)}</ScrollView>
+ <FilterStrip c={c} disabled={busy} items={sections.map(([key,label])=>({key,label,selected:section===key,onPress:()=>{setSection(key);setRows([]);setMore(false);void run(()=>load(key));}}))}/>
  <View style={s.row}>{button(search?'Скрыть поиск':'Поиск',()=>setSearch(v=>!v))}{button('Обновить',()=>void run(()=>load()))}</View>
  {search&&<>{input('Поиск записей и авторов',query,setQuery,100)}{button('Найти',()=>void run(()=>load(section,query)),true)}</>}
  {busy&&(!rows.length?<Skeleton c={c} rows={2}/>:<ActivityIndicator color={c.muted}/>)}

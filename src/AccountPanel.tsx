@@ -1,11 +1,14 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,AppState,Image,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Alert,AppState,BackHandler,Image,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import type {Session} from '@supabase/supabase-js';
 import {supabase,checkAuthConnection} from './backend';
 import {explainAuth as explain} from './authErrors';
 import { PushPreferences,disableDevicePush } from './push';
 import { AdminPro } from './AdminPro';
-import { ProfilePro } from './ProfilePro';
+import {ProfilePro,ProfileMedia} from './ProfilePro';
+import type {ProfileArea} from './ProfilePro';
+import {CategoryGroup,CategoryRow} from './CategoryUI';
+import {APP_VERSION} from './technicalLogic';
 import {normalizeEmail,normalizeUsername,validEmail,validPassword,validCode,validProfile} from './accountValidation';
 import type {Colors} from './designTheme';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
@@ -13,9 +16,13 @@ type Mode='login'|'signup'|'confirm'|'forgot'|'recover'|'newPassword';
 type Profile={display_name:string;username:string;bio:string};
 const blank:Profile={display_name:'',username:'',bio:''};
 const logo=require('../assets/icon.png');
-export function AccountPanel({colors:c}:{colors:Colors}){
+type Page='root'|'edit'|ProfileArea|'security'|'notifications'|'theme'|'updates'|'about'|'help';
+const pageTitles:Record<Page,string>={root:'Профиль',edit:'Управление профилем',appearance:'Фото и обложка',privacy:'Конфиденциальность',people:'Друзья и подписчики',blocked:'Чёрный список',verification:'Верификация',security:'Пароль и безопасность',notifications:'Уведомления',theme:'Оформление',updates:'Обновления и MAX',about:'О приложении',help:'Помощь'};
+export function AccountPanel({colors:c,visible,themeLabel,themeContent,distributionContent,onNotices,onHome}:{colors:Colors;visible:boolean;themeLabel:string;themeContent:React.ReactNode;distributionContent:React.ReactNode;onNotices:()=>void;onHome:()=>void}){
  const [mode,setMode]=useState<Mode>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[code,setCode]=useState(''),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(!!supabase),[message,setMessage]=useState(''),[session,setSession]=useState<Session|null>(null),[profile,setProfile]=useState<Profile>(blank),[editing,setEditing]=useState(false),[profileReady,setProfileReady]=useState(false);
+ const [page,setPage]=useState<Page>('root'),[avatar,setAvatar]=useState(false),[verified,setVerified]=useState(false);
  const recovery=useRef(false),lock=useRef(false);
+ const savedProfile=useRef<Profile>(blank);
  useEffect(()=>{
   if(!supabase)return; const client=supabase;let alive=true;
   const {data:{subscription}}=client.auth.onAuthStateChange((event,next)=>{if(!alive)return; if(event==='PASSWORD_RECOVERY'){recovery.current=true;setMode('newPassword');}setSession(next);setLoading(false);});
@@ -25,7 +32,11 @@ export function AccountPanel({colors:c}:{colors:Colors}){
   return()=>{alive=false;subscription.unsubscribe();sub.remove();client.auth.stopAutoRefresh();};
  },[]);
  const uid=session?.user.id;
- useEffect(()=>{setProfile(blank);setEditing(false);setProfileReady(false);if(!supabase||!uid)return;let alive=true;supabase.from('kr_profiles').select('display_name,username,bio').eq('id',uid).maybeSingle().then(({data,error})=>{if(!alive)return;if(error){setMessage(explain(error));return;}if(data)setProfile(data);else setEditing(true);setProfileReady(true);});return()=>{alive=false;};},[uid]);
+ useEffect(()=>{setPage('root');setAvatar(false);setVerified(false);savedProfile.current=blank;},[uid]);
+ useEffect(()=>{if(!supabase||!uid||!visible||page!=='root')return;let alive=true;supabase.from('kr_profiles').select('avatar,verified').eq('id',uid).maybeSingle().then(({data,error})=>{if(alive){setAvatar(!error&&!!data?.avatar);setVerified(!error&&!!data?.verified);}}).catch(()=>{if(alive){setAvatar(false);setVerified(false);}});return()=>{alive=false;};},[uid,visible,page]);
+ const back=()=>{if(busy)return;setPage('root');setPassword('');setShow(false);setMessage('');if(page==='edit'){setProfile(savedProfile.current);setEditing(!savedProfile.current.username);}};
+ useEffect(()=>{if(!visible||page==='root')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});return()=>sub.remove();},[visible,page,busy]);
+ useEffect(()=>{setProfile(blank);setEditing(false);setProfileReady(false);if(!supabase||!uid)return;let alive=true;supabase.from('kr_profiles').select('display_name,username,bio').eq('id',uid).maybeSingle().then(({data,error})=>{if(!alive)return;if(error){setMessage(explain(error));return;}if(data){setProfile(data);savedProfile.current=data;}else setEditing(true);setProfileReady(true);});return()=>{alive=false;};},[uid]);
  const switchMode=(next:Mode)=>{setMode(next);setPassword('');setCode('');setShow(false);setMessage('');};
  const perform=async(fn:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(explain(e));}finally{lock.current=false;setBusy(false);}};
  const submit=()=>perform(async()=>{
@@ -41,7 +52,7 @@ export function AccountPanel({colors:c}:{colors:Colors}){
   if(error){recovery.current=false;throw error;}
   if(mode==='recover')switchMode('newPassword');else switchMode('login');
  });
- const save=()=>perform(async()=>{if(!supabase||!uid||!profileReady||!validProfile(profile.display_name,profile.username,profile.bio))return;const next={display_name:profile.display_name.trim(),username:normalizeUsername(profile.username),bio:profile.bio.trim()};const {error}=await supabase.from('kr_profiles').upsert({id:uid,...next});if(error)throw error;setProfile(next);setEditing(false);setMessage('Профиль сохранён.');});
+ const save=()=>perform(async()=>{if(!supabase||!uid||!profileReady||!validProfile(profile.display_name,profile.username,profile.bio))return;const next={display_name:profile.display_name.trim(),username:normalizeUsername(profile.username),bio:profile.bio.trim()};const {error}=await supabase.from('kr_profiles').upsert({id:uid,...next});if(error)throw error;setProfile(next);savedProfile.current=next;setEditing(false);setPage('root');setMessage('Профиль сохранён.');});
  const logout=()=>Alert.alert('Выход','Выйти из аккаунта на этом устройстве?',[{text:'Отмена',style:'cancel'},{text:'Выйти',onPress:()=>{void perform(async()=>{if(!supabase)return;await disableDevicePush().catch(()=>{});const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;recovery.current=false;setSession(null);switchMode('login');});}}]);
  const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:21}}>{v}</Text>;
  const button=(label:string,action:()=>void,primary=false,disabled=false)=><ProButton c={c} label={label} onPress={action} primary={primary} disabled={busy||disabled}/>;
@@ -49,17 +60,35 @@ export function AccountPanel({colors:c}:{colors:Colors}){
  const passwordMode=mode==='login'||mode==='signup'||mode==='newPassword', codeMode=mode==='confirm'||mode==='recover';
  const canSubmit=(mode==='newPassword'||validEmail(email))&&(!passwordMode||validPassword(password))&&(!codeMode||validCode(code));
  const labels:Record<Mode,string>={login:'Вход',signup:'Регистрация',confirm:'Подтверждение почты',forgot:'Восстановление пароля',recover:'Код восстановления',newPassword:'Новый пароль'};
+ const signedIn=!!session&&!recovery.current&&mode!=='newPassword';
+ const open=(p:Page)=>{setMessage('');setPassword('');setShow(false);setPage(p);if(p==='edit')setEditing(true);};
+ const editForm=<View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}>{input('Имя или псевдоним',profile.display_name,v=>setProfile(p=>({...p,display_name:v})),{maxLength:70})}{input('Имя пользователя (латиница)',profile.username,v=>setProfile(p=>({...p,username:v})),{autoCapitalize:'none',autoCorrect:false,maxLength:24})}{input('О себе',profile.bio,v=>setProfile(p=>({...p,bio:v})),{multiline:true,maxLength:300})}{button('Сохранить профиль',save,true,!validProfile(profile.display_name,profile.username,profile.bio))}</View>;
+ if(signedIn&&session&&uid)return <View style={{gap:16}}>
+ {page==='root'?<>
+ <View style={[s.card,{backgroundColor:c.card,borderColor:c.line,flexDirection:'row',alignItems:'center'}]}>{profileReady&&avatar?<ProfileMedia key={uid+'-summary'} id={uid} kind="avatar" enabled c={c}/>:<Avatar c={c} name={profile.display_name||'Профиль'} size={64}/>}<View style={{flex:1,gap:5}}><Text style={{color:c.text,fontSize:20,fontWeight:'800'}}>{profile.display_name||'Мой профиль'}{verified?' ✓':''}</Text>{text(profile.username?'@'+profile.username:session.user.email||'',true)}{!!profile.username&&text(session.user.email||'',true)}</View></View>
+ {!profileReady?text('Загрузка профиля… При ошибке перезапустите приложение.',true):editing&&!savedProfile.current.username?editForm:<>
+ <CategoryGroup c={c} title="Аккаунт"><CategoryRow c={c} icon="user" label="Управление профилем" onPress={()=>open('edit')}/><CategoryRow c={c} icon="image" label="Фото и обложка" onPress={()=>open('appearance')}/><CategoryRow c={c} icon="shield" label="Пароль и безопасность" onPress={()=>open('security')}/><CategoryRow c={c} icon="communities" label="Друзья и подписчики" onPress={()=>open('people')}/><CategoryRow c={c} icon="lock" label="Конфиденциальность" onPress={()=>open('privacy')}/><CategoryRow c={c} icon="ban" label="Чёрный список" onPress={()=>open('blocked')}/><CategoryRow c={c} icon="check" label="Верификация" value={verified?'Подтверждён':undefined} last onPress={()=>open('verification')}/></CategoryGroup>
+ </>}
+ <CategoryGroup c={c} title="Настройки"><CategoryRow c={c} icon="bell" label="Уведомления" onPress={()=>open('notifications')}/><CategoryRow c={c} icon="moon" label="Тема" value={themeLabel} onPress={()=>open('theme')}/><CategoryRow c={c} icon="refresh" label="Обновления и MAX" last onPress={()=>open('updates')}/></CategoryGroup>
+ <CategoryGroup c={c} title="Поддержка"><CategoryRow c={c} icon="info" label="О приложении" onPress={()=>open('about')}/><CategoryRow c={c} icon="helpCircle" label="Помощь" last onPress={()=>open('help')}/></CategoryGroup>
+ <AdminPro key={uid} uid={uid} colors={c}/>
+ <CategoryGroup c={c}><CategoryRow c={c} icon="logout" label="Выйти из аккаунта" last danger disabled={busy} onPress={logout}/></CategoryGroup>
+ </>:<>
+ {button('← Профиль',back)}<Text accessibilityRole="header" style={{fontSize:26,fontWeight:'800',color:c.text}}>{pageTitles[page]}</Text>
+ {page==='edit'&&editForm}
+ {(['appearance','privacy','people','blocked','verification'] as Page[]).includes(page)&&<View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}><ProfilePro key={uid+page} uid={uid} colors={c} area={page as ProfileArea}/></View>}
+ {page==='security'&&<View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}>{text('Изменение пароля')}{input('Новый пароль (от 10 символов)',password,setPassword,{secureTextEntry:!show,autoCapitalize:'none',autoCorrect:false,maxLength:128})}{button(show?'Скрыть пароль':'Показать пароль',()=>setShow(v=>!v))}{button('Сохранить новый пароль',()=>void perform(async()=>{if(!supabase||!validPassword(password))return;const {error}=await supabase.auth.updateUser({password});if(error)throw error;setPassword('');setShow(false);setMessage('Пароль изменён.');}),true,!validPassword(password))}{text('Если сервер требует повторной авторизации, выйдите и воспользуйтесь восстановлением пароля.',true)}</View>}
+ {page==='notifications'&&<CategoryGroup c={c} title="В приложении"><CategoryRow c={c} icon="bell" label="Центр уведомлений" last onPress={onNotices}/></CategoryGroup>}
+ {page==='theme'&&themeContent}{page==='updates'&&distributionContent}
+ {page==='about'&&<View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}><Image source={logo} style={s.logo}/>{text('КОНСТАНТИНОВСК.RU')}{text('Один город. Тысячи историй.')}{text('Версия '+APP_VERSION+' Alpha · тестовая сборка',true)}{text('Городская социальная сеть: публикации, общение, сообщества и сервисы.')}</View>}
+ {page==='help'&&<View style={{gap:12}}><CategoryGroup c={c} title="Быстрые действия"><CategoryRow c={c} icon="home" label="Вернуться к ленте" onPress={onHome}/><CategoryRow c={c} icon="refresh" label="Проверить подключение" last disabled={busy} onPress={()=>void perform(async()=>setMessage(await checkAuthConnection()))}/></CategoryGroup>{text('Жалобы на контент доступны в меню соответствующей публикации или городской записи. Не передавайте пароли и коды подтверждения другим людям.',true)}</View>}
+ </>}
+ <View style={{display:page==='notifications'&&profileReady&&!!savedProfile.current.username?'flex':'none'}}>{profileReady&&!!savedProfile.current.username&&<PushPreferences key={'push-'+uid} uid={uid} c={c}/>}</View>
+ {busy&&<ActivityIndicator color={c.muted}/>} {!!message&&<Text accessibilityLiveRegion="polite" style={{color:c.text,lineHeight:20}}>{message}</Text>}
+ </View>;
  return <View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}>
  {!session&&<View style={{alignItems:'center',gap:8,paddingVertical:6}}><Image source={logo} style={s.logo}/><Text style={{color:c.text,fontSize:17,fontWeight:'900'}}>КОНСТАНТИНОВСК.RU</Text><Text style={{color:c.muted,fontSize:12}}>Твоё личное пространство</Text></View>}
- {!supabase?<>{text('Гость')}{text('Аккаунты 1.0 подготовлены. Тестовый сервер ещё не настроен. Не вводите реальные персональные данные.',true)}</>:loading?<Skeleton c={c} rows={1}/>:session&&!recovery.current&&mode!=='newPassword'?<>
- <Text style={{fontWeight:'900',fontSize:26,color:c.text}}>{profile.display_name||'Мой профиль'}</Text>
- {text(session.user.email||'',true)}
- {!profileReady?text('Загрузка профиля… При ошибке откройте раздел заново.',true):editing?<>{input('Имя или псевдоним',profile.display_name,v=>setProfile(p=>({...p,display_name:v})),{maxLength:70})}{input('Имя пользователя (латиница)',profile.username,v=>setProfile(p=>({...p,username:v})),{autoCapitalize:'none',autoCorrect:false,maxLength:24})}{input('О себе',profile.bio,v=>setProfile(p=>({...p,bio:v})),{multiline:true,maxLength:300})}{button('Сохранить профиль',save,true,!validProfile(profile.display_name,profile.username,profile.bio))}</>:<>{text('@'+profile.username,true)}{text(profile.bio||'Расскажите о себе.',true)}{button('Редактировать профиль',()=>setEditing(true))}</>}
- {profileReady&&!editing&&profile.username!==''&&uid&&<ProfilePro key={uid} uid={uid} colors={c}/>}
- {uid&&profileReady&&!editing&&profile.username!==''&&<PushPreferences key={'push-'+uid} uid={uid} c={c}/>}
- {uid&&<AdminPro key={uid} uid={uid} colors={c}/>}
- {button('Выйти',logout)}
- </>:<>
+ {!supabase?<>{text('Гость')}{text('Аккаунты 1.0 подготовлены. Тестовый сервер ещё не настроен. Не вводите реальные персональные данные.',true)}</>:loading?<Skeleton c={c} rows={1}/>:<>
  <Text style={{fontSize:28,fontWeight:'900',color:c.text}}>{labels[mode]}</Text>
  {mode!=='newPassword'&&input('Электронная почта',email,setEmail,{keyboardType:'email-address',autoCapitalize:'none',autoCorrect:false,maxLength:254})}
  {passwordMode&&<>{input('Пароль (от 10 символов)',password,setPassword,{secureTextEntry:!show,autoCapitalize:'none',autoCorrect:false,maxLength:128})}{button(show?'Скрыть пароль':'Показать пароль',()=>setShow(v=>!v))}</>}
