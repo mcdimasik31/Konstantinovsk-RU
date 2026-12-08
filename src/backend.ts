@@ -1,23 +1,24 @@
 import 'react-native-url-polyfill/auto';
 import { createClient, processLock } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
+import * as Crypto from 'expo-crypto';
 
 // Two-slot storage: commit the manifest only after every encrypted chunk is written.
 const slotKey = (key:string, slot:number, i:number) => key + '.' + slot + '.' + i;
-type Manifest = { slot:0|1; count:number };
+type Manifest = { slot:0|1; count:number; digest?:string };
 async function manifest(key:string):Promise<Manifest|null> {
  const raw=await SecureStore.getItemAsync(key+'.manifest'); if(!raw)return null;
- try { const m=JSON.parse(raw); return (m.slot===0||m.slot===1)&&Number.isInteger(m.count)&&m.count>0&&m.count<=256?m:null; } catch {return null;}
+ try { const m=JSON.parse(raw); return (m.slot===0||m.slot===1)&&Number.isInteger(m.count)&&m.count>0&&m.count<=256&&(m.digest===undefined||typeof m.digest==='string'&&/^[a-f0-9]{64}$/.test(m.digest))?m:null; } catch {return null;}
 }
 async function clearSlot(key:string,m:Manifest|null) { if(m)for(let i=0;i<m.count;i++)await SecureStore.deleteItemAsync(slotKey(key,m.slot,i)); }
 const storage = {
- async getItem(key:string) { const m=await manifest(key);if(!m)return null;let result='';for(let i=0;i<m.count;i++){const part=await SecureStore.getItemAsync(slotKey(key,m.slot,i));if(part===null)return null;result+=part;}return result; },
+ async getItem(key:string) { const m=await manifest(key);if(!m)return null;let result='';for(let i=0;i<m.count;i++){const part=await SecureStore.getItemAsync(slotKey(key,m.slot,i));if(part===null)return null;result+=part;}if(m.digest&&await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,result)!==m.digest)return null;return result; },
  async setItem(key:string,value:string) {
   const previous=await manifest(key);const slot:0|1=previous?.slot===0?1:0;
   // At most 400 Unicode code points per chunk; below 2 KB even with UTF-8.
   const chars=Array.from(value), count=Math.max(1,Math.ceil(chars.length/400));if(count>256)throw Error('Session too large');
   for(let i=0;i<count;i++)await SecureStore.setItemAsync(slotKey(key,slot,i),chars.slice(i*400,(i+1)*400).join(''));
-  await SecureStore.setItemAsync(key+'.manifest',JSON.stringify({slot,count}));await clearSlot(key,previous);
+  await SecureStore.setItemAsync(key+'.manifest',JSON.stringify({slot,count,digest:await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,value)}));await clearSlot(key,previous);
  },
  async removeItem(key:string) { const m=await manifest(key);await SecureStore.deleteItemAsync(key+'.manifest');await clearSlot(key,m); }
 };
