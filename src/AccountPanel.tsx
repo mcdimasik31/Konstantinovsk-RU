@@ -5,6 +5,7 @@ import type {Session} from '@supabase/supabase-js';
 import {supabase,checkAuthConnection} from './backend';
 import {explainAuth as explain} from './authErrors';
 import { PushPreferences,disableDevicePush } from './push';
+import {clearEventReminders} from './eventReminders';
 import { AdminPro } from './AdminPro';
 import {ProfilePro,ProfileMedia} from './ProfilePro';
 import type {ProfileArea} from './ProfilePro';
@@ -59,7 +60,7 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
   if(mode==='recover')switchMode('newPassword');else switchMode('login');
  });
  const save=()=>perform(async()=>{if(!supabase||!uid||!profileReady||!validProfile(profile.display_name,profile.username,profile.bio))return;const next={display_name:profile.display_name.trim(),username:normalizeUsername(profile.username),bio:profile.bio.trim()};const {error}=await supabase.from('kr_profiles').upsert({id:uid,...next});if(error)throw error;setProfile(next);savedProfile.current=next;setEditing(false);setPage('root');setMessage('Профиль сохранён.');});
- const logout=()=>Alert.alert('Выход','Выйти из аккаунта на этом устройстве?',[{text:'Отмена',style:'cancel'},{text:'Выйти',onPress:()=>{void perform(async()=>{if(!supabase)return;await disableDevicePush().catch(()=>{});const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;recovery.current=false;setSession(null);switchMode('login');});}}]);
+ const logout=()=>Alert.alert('Выход','Выйти из аккаунта на этом устройстве?',[{text:'Отмена',style:'cancel'},{text:'Выйти',onPress:()=>{void perform(async()=>{if(!supabase)return;await clearEventReminders().catch(()=>{});await disableDevicePush().catch(()=>{});const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;recovery.current=false;setSession(null);switchMode('login');});}}]);
  const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:21}}>{v}</Text>;
  const button=(label:string,action:()=>void,primary=false,disabled=false)=><ProButton c={c} label={label} onPress={action} primary={primary} disabled={busy||disabled}/>;
  const input=(label:string,value:string,change:(v:string)=>void,options:React.ComponentProps<typeof TextInput>={})=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={change} editable={!busy} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle}]} {...options}/>;

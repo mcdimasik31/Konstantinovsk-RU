@@ -13,6 +13,8 @@ import {ContextActions,Sheet,PhotoViewer} from './ExperienceUI';
 import type {MenuAction} from './ExperienceUI';
 import {BadgeName,useBadges,EntityVerification,ShareObject} from './GovernanceUI';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
+import {CityCalendar,CityDetail} from './CityProUI';
+import {galleryKey} from './cityProLogic';
 type Entry={id:string;author_id:string;author_name:string;username:string;category:CityCategory;subtype:string;title:string;description:string;price:number|null;address:string;event_date:string|null;contact:string;photo:boolean;state:string;created_at:string;saved:boolean;supported:boolean;support_count:number};
 type Section='all'|'mine'|'saved';
 type Sort='new'|'price_low'|'price_high'|'date';
@@ -32,7 +34,7 @@ export function CityServices({category,colors:c,onProfile}:{category:CityCategor
 }
 function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors}){
  const client=supabase!,meta=categories[category],empty=():CityDraft=>({title:'',description:'',subtype:Object.keys(meta.types)[0],price:'',address:'',date:'',contact:''});
- const [section,setSection]=useState<Section>('all'),[query,setQuery]=useState(''),[sub,setSub]=useState(''),[sort,setSort]=useState<Sort>('new'),[rows,setRows]=useState<Entry[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[form,setForm]=useState<CityDraft|null>(null),[edit,setEdit]=useState<Entry|null>(null),[photo,setPhoto]=useState<ImagePicker.ImagePickerAsset|null>(null),[dropPhoto,setDropPhoto]=useState(false),[report,setReport]=useState<Entry|null>(null),[reason,setReason]=useState(''),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[filters,setFilters]=useState(false),[filterSub,setFilterSub]=useState(''),[filterSort,setFilterSort]=useState<Sort>('new'),[shareId,setShareId]=useState<string|null>(null),[verifyId,setVerifyId]=useState<string|null>(null);
+ const [section,setSection]=useState<Section>('all'),[query,setQuery]=useState(''),[sub,setSub]=useState(''),[sort,setSort]=useState<Sort>('new'),[rows,setRows]=useState<Entry[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[form,setForm]=useState<CityDraft|null>(null),[edit,setEdit]=useState<Entry|null>(null),[photo,setPhoto]=useState<ImagePicker.ImagePickerAsset|null>(null),[dropPhoto,setDropPhoto]=useState(false),[report,setReport]=useState<Entry|null>(null),[reason,setReason]=useState(''),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[filters,setFilters]=useState(false),[filterSub,setFilterSub]=useState(''),[filterSort,setFilterSort]=useState<Sort>('new'),[shareId,setShareId]=useState<string|null>(null),[verifyId,setVerifyId]=useState<string|null>(null),[detail,setDetail]=useState<Entry|null>(null),[calendar,setCalendar]=useState(false);
  const badges=useBadges('city',rows.map(v=>v.id),uid),authors=useBadges('profile',rows.map(v=>v.author_id),uid);
  const lock=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
@@ -58,7 +60,7 @@ function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors
  else if(dropPhoto){await call('kr_city_action',{eid:id,operation:'photo_off',value:''});await client.storage.from(bucket).remove([key]);}
  if(!edit||edit.state==='draft')await call('kr_city_action',{eid:id,operation:'publish',value:''});
  cancel();setRevision(v=>v+1);setSection('mine');setQuery('');setSub('');await load('mine','','',sort);});
- const action=(entry:Entry,operation:string,value='')=>void run(async()=>{await call('kr_city_action',{eid:entry.id,operation,value});if(operation==='remove'&&entry.author_id===uid)await client.storage.from(bucket).remove([cityMediaKey(uid,entry.id)]);setReport(null);await load();});
+ const action=(entry:Entry,operation:string,value='')=>void run(async()=>{await call('kr_city_action',{eid:entry.id,operation,value});if(operation==='remove'&&entry.author_id===uid)await client.storage.from(bucket).remove([cityMediaKey(uid,entry.id),...[1,2,3,4].map(slot=>galleryKey(uid,entry.id,slot))]);setReport(null);await load();});
  const confirm=(entry:Entry)=>Alert.alert('Удаление','Скрыть запись без возможности восстановления?',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:()=>action(entry,'remove')}]);
  return <View style={{gap:12}}>{heading(meta.name)}{text(meta.desc,true)}
  {busy&&<ActivityIndicator color={c.muted}/>} {!!error&&text(error,true)}
@@ -71,7 +73,7 @@ function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors
  {button('Выбрать фотографию',choose)}{photo?<Image source={{uri:photo.uri}} resizeMode="contain" style={s.photo}/>:edit?.photo&&!dropPhoto?<Photo entry={edit} c={c} revision={revision}/>:null}
  {(photo||edit?.photo&&!dropPhoto)&&button('Убрать фото',()=>{setPhoto(null);setDropPhoto(true);})}
  {button(edit&&edit.state!=='draft'?'Сохранить':'Опубликовать',submit,true,!validDraft(category,form))}{button('Отмена',cancel)}</View>:report?<View style={card}>{heading('Жалоба')}{input('Причина жалобы',reason,setReason,500,true)}{button('Отправить',()=>action(report,'report',reason),true,reason.trim().length<5)}{button('Отмена',()=>setReport(null))}</View>:<>
- {button('Создать запись',()=>start(),true)}
+ {button('Создать запись',()=>start(),true)}{category==='events'&&<>{button(calendar?'Скрыть календарь':'Календарь мероприятий',()=>setCalendar(v=>!v),calendar)}{calendar&&<CityCalendar c={c} uid={uid}/>}</>}
  <FilterStrip c={c} disabled={busy} items={(['all','mine','saved'] as const).map((v,i)=>({key:v,label:['Все','Мои','Избранное'][i],selected:section===v,onPress:()=>{setSection(v);setRows([]);void run(()=>load(v));}}))}/>
  {input('Поиск по названию, описанию или адресу',query,setQuery,100)}{button('Найти / обновить',()=>void run(()=>load()))}
  <ProButton c={c} icon="filter" label={'Фильтры'+(sub||sort!=='new'?' · выбраны':'')} disabled={busy} onPress={()=>{setFilterSub(sub);setFilterSort(sort);setFilters(true);}}/>
@@ -83,10 +85,12 @@ function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors
  </Sheet>
  {rows.map(v=><View key={v.id} style={card}>{text((meta.types[v.subtype]||v.subtype)+' · '+(v.state==='draft'?'Черновик':v.state==='closed'?'Закрыто':'Активно'),true)}<BadgeName c={c} name={v.title} color={badges[v.id]} size={21}/>{v.photo&&<Photo entry={v} c={c} revision={revision}/>}
  {v.price!==null&&heading(Number(v.price).toLocaleString('ru-RU')+' ₽')}{text(v.description)}{!!v.event_date&&text('Дата: '+v.event_date)}{!!v.address&&text('Адрес: '+v.address)}{!!v.contact&&text('Связь: '+v.contact)}<BadgeName c={c} name={v.author_name+' @'+v.username} color={authors[v.author_id]} size={13}/>
+ {v.state==='active'&&['market','business','places','events'].includes(category)&&button(category==='market'?'Галерея товара':category==='business'?'Каталог и отзывы':'Подробнее',()=>setDetail(v))}
  {v.state==='active'&&<View style={s.row}>{button(v.saved?'В избранном':'В избранное',()=>action(v,v.saved?'unsave':'save'),v.saved)}{category==='ideas'&&button((v.supported?'✓ ':'')+'Поддержать · '+v.support_count,()=>action(v,v.supported?'unsupport':'support'),v.supported)}</View>}
  {v.state==='draft'&&v.author_id===uid&&button('Продолжить',()=>start(v),true)}<ContextActions c={c} disabled={busy} items={[...(v.state==='active'?[{label:'Поделиться',icon:'share',onPress:()=>setShareId(v.id)} as MenuAction]:[]),...(v.author_id===uid&&v.state==='active'&&['business','places'].includes(category)?[{label:'Верификация',icon:'check',onPress:()=>setVerifyId(v.id)} as MenuAction]:[]),...(v.author_id===uid?[{label:'Изменить',icon:'edit',onPress:()=>start(v)},...(v.state==='active'?[{label:'Закрыть запись',icon:'close',onPress:()=>action(v,'close')} as MenuAction]:v.state==='closed'?[{label:'Возобновить',icon:'refresh',onPress:()=>action(v,'reopen')} as MenuAction]:[]),{label:'Удалить',icon:'trash',danger:true,onPress:()=>confirm(v)}] as MenuAction[]:v.state==='active'?[{label:'Жалоба',icon:'flag',onPress:()=>{setReason('');setReport(v);}} as MenuAction]:[])]}/>
  </View>)}{!rows.length&&!busy&&<EmptyState c={c} icon={category} title="Записи не найдены" description="Измени фильтры или добавь новую запись."/>}{more&&button('Загрузить ещё',()=>void run(()=>load(section,query,sub,sort,page+30)))}
  </>}
+ {detail&&<CityDetail key={detail.id} c={c} uid={uid} entry={detail} onClose={()=>setDetail(null)}/>}
  {shareId&&<ShareObject c={c} kind="city" id={shareId} open onClose={()=>setShareId(null)}/>}
  <Sheet c={c} title="Верификация организации" open={!!verifyId} onClose={()=>setVerifyId(null)}>{verifyId&&<EntityVerification key={verifyId} c={c} kind="city" id={verifyId}/>}</Sheet>
  </View>;

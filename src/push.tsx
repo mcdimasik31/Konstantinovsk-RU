@@ -10,7 +10,7 @@ export const pushConfigured=Platform.OS==='android'&&process.env.EXPO_PUBLIC_FCM
 const preference='konsta.push.account',tokenKey='konsta.push.device';
 let serial:Promise<unknown>=Promise.resolve(),generation=0;
 const sequence=<T,>(fn:()=>Promise<T>):Promise<T>=>{const p=serial.catch(()=>{}).then(fn);serial=p.catch(()=>{});return p;};
-if(pushConfigured)Notifications.setNotificationHandler({handleNotification:async()=>({shouldPlaySound:true,shouldSetBadge:false,shouldShowBanner:true,shouldShowList:true})});
+Notifications.setNotificationHandler({handleNotification:async()=>({shouldPlaySound:true,shouldSetBadge:false,shouldShowBanner:true,shouldShowList:true})});
 async function register(uid:string,ask:boolean){
  const ticket=generation;return sequence(async()=>{
  if(!pushConfigured||!supabase||ticket!==generation)return false;

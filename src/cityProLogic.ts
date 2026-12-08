@@ -1,0 +1,11 @@
+export const newsCategories={general:'Общее',city:'Город',culture:'Культура',utilities:'ЖКХ',sport:'Спорт',official:'Официальное',poll:'Опросы'} as const;
+export type NewsKind=keyof typeof newsCategories;
+export const alertCategories={water:'Водоснабжение',power:'Электричество',roads:'Дороги',other:'Важное'} as const;
+export type AlertKind=keyof typeof alertCategories;
+export function monthKey(year:number,month:number){const d=new Date(Date.UTC(year,month,1));return d.toISOString().slice(0,10);}
+export function monthDays(first:string){const d=new Date(first+'T00:00:00Z');if(!Number.isFinite(d.getTime()))return [];const n=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();return [...Array((d.getUTCDay()+6)%7).fill(null),...Array.from({length:n},(_,i)=>first.slice(0,8)+String(i+1).padStart(2,'0'))] as (string|null)[];}
+export function reminderTime(day:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return NaN;const d=new Date(day+'T15:00:00Z');if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==day)return NaN;return d.getTime()-86400000;}
+export function coordinates(a:string,b:string):[number|null,number|null]|null{if(!a.trim()&&!b.trim())return [null,null];if(!a.trim()||!b.trim())return null;const p=Number(a.replace(',','.')),q=Number(b.replace(',','.'));return Number.isFinite(p)&&Number.isFinite(q)&&Math.abs(p)<=90&&Math.abs(q)<=180?[p,q]:null;}
+export function mapUrl(lat:number,lon:number){return 'https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=17/'+lat+'/'+lon;}
+export function plotPoints<T extends {latitude:number;longitude:number}>(points:T[]){if(!points.length)return [];const minX=Math.min(...points.map(p=>p.longitude)),maxX=Math.max(...points.map(p=>p.longitude)),minY=Math.min(...points.map(p=>p.latitude)),maxY=Math.max(...points.map(p=>p.latitude));const spanX=Math.max(.005,maxX-minX),spanY=Math.max(.005,maxY-minY);return points.map(p=>({...p,x:50+(p.longitude-(minX+maxX)/2)/spanX*84,y:50-(p.latitude-(minY+maxY)/2)/spanY*84}));}
+export const galleryKey=(uid:string,id:string,slot:number)=>uid+'/'+id+'/gallery-'+slot+'.jpg';
