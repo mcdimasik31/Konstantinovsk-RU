@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Animated,BackHandler,Image,Linking,Modal,Pressable,RefreshControl,ScrollView,StatusBar,StyleSheet,useColorScheme,View} from 'react-native';
 import {Text} from './src/Typography';
+import {useNetInfo} from '@react-native-community/netinfo';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {MotionPanel,MotionPress,ThemeSurface} from './src/MotionUI';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
@@ -53,6 +54,8 @@ function CityShell({c,theme,themeLoaded,onTheme,accent,onAccent}:{c:Colors;theme
  const openChat=(id:string)=>{setChatTarget(id);setTab('Чаты');};
  const openLink=(url:string)=>{setGlobalSearch(false);setShareInput(url);setShareOpen(true);};
  useEffect(()=>{let alive=true;const handle=(url:string)=>{if(alive&&parseShare(url)){setShareInput(url);setShareOpen(true);}};void Linking.getInitialURL().then(url=>{if(url)handle(url);}).catch(()=>{});const sub=Linking.addEventListener('url',event=>handle(event.url));return()=>{alive=false;sub.remove();};},[]);
+ const network=useNetInfo();
+ const offline=network.isConnected===false||network.isInternetReachable===false;
  const center=useNoticeCenter(notice),distribution=useDistribution();
  const staff=useStaff(center.uid),[createOpen,setCreateOpen]=useState(false),[refreshing,setRefreshing]=useState(false),[refreshRequest,setRefreshRequest]=useState(0);
  useActivityPing(center.uid);
@@ -65,6 +68,7 @@ function CityShell({c,theme,themeLoaded,onTheme,accent,onAccent}:{c:Colors;theme
  const iconButton=(icon:IconName,label:string,action:()=>void)=><MotionPress accessibilityRole="button" accessibilityLabel={label} onPress={action} style={[s.iconButton,{backgroundColor:c.soft}]}><Icon name={icon} color={c.text}/></MotionPress>;
  return <SafeAreaView style={{flex:1,backgroundColor:c.bg}}><StatusBar barStyle={c.dark?'light-content':'dark-content'} backgroundColor={c.bg}/><ThemeSurface color={c.bg}>{null}</ThemeSurface>
  <View style={{flex:1}}><View style={[s.header,{borderColor:c.line,backgroundColor:c.bg}]}><Image source={logo} style={s.logo}/><View style={{flex:1}}><Text numberOfLines={1} style={{color:c.text,fontWeight:'800',fontSize:17}}>{tab==='Главная'?'КОНСТАНТИНОВСК.RU':tab==='Сервисы'?'Город':tab}</Text></View>{iconButton('search','Поиск',()=>setGlobalSearch(true))}<View>{iconButton('bell','Уведомления'+(center.count?' · '+center.count:''),()=>setNotice(true))}{center.count>0&&<View pointerEvents="none" style={{position:'absolute',right:-4,top:-4,minWidth:19,borderRadius:12,paddingHorizontal:4,paddingVertical:2,backgroundColor:c.accent,alignItems:'center'}}><Text style={{color:c.inverse,fontWeight:'800',fontSize:10}}>{badgeCount(center.count)}</Text></View>}</View></View>
+ {offline&&<View accessibilityLiveRegion="polite" style={{paddingHorizontal:16,paddingVertical:9,backgroundColor:c.soft,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:c.line}}><Text style={{color:c.text,fontSize:13,fontWeight:'700'}}>Нет подключения к интернету</Text><Text style={{color:c.muted,fontSize:12}}>Некоторые функции временно недоступны.</Text></View>}
  <ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={s.content} refreshControl={tab==='Главная'&&center.uid?<RefreshControl refreshing={refreshing} tintColor={c.text} colors={[c.text]} progressBackgroundColor={c.card} onRefresh={()=>{setRefreshing(true);setRefreshRequest(v=>v+1);}}/>:undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
  <MotionPanel revision={tab+':'+communities+':'+cityService+':'+cityMap} enabled={!reduced} style={{gap:16}}>
  {tab==='Главная'&&<><Distribution c={c} data={distribution} compact/></>}
