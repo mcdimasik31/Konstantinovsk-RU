@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {AppState,ScrollView,Text,View} from 'react-native';
+import {AppState,ScrollView,View} from 'react-native';
+import {Text} from './Typography';
 import {supabase} from './backend';
 import {ProButton,Skeleton,EmptyState} from './DesignUI';
 import {Icon} from './Icons';

@@ -1,5 +1,6 @@
 import React from 'react';
-import {Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {Text} from './Typography';
 import {Icon} from './Icons';
 import type {IconName} from './Icons';
 import type {Colors} from './designTheme';

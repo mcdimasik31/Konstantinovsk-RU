@@ -1,5 +1,6 @@
 import React,{createContext,useContext,useEffect,useRef,useState} from 'react';
-import {AccessibilityInfo,Animated,Pressable,StyleSheet,Text,View} from 'react-native';
+import {AccessibilityInfo,Animated,Pressable,StyleSheet,View} from 'react-native';
+import {Text} from './Typography';
 import type {StyleProp,ViewStyle} from 'react-native';
 import {Icon,actionIcon} from './Icons';
 import type {IconName} from './Icons';

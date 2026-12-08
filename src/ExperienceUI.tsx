@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Animated,Image,Modal,PanResponder,Platform,Pressable,ScrollView,StyleSheet,Text,Vibration,View} from 'react-native';
+import {Animated,Image,Modal,PanResponder,Platform,Pressable,ScrollView,StyleSheet,Vibration,View} from 'react-native';
+import {Text} from './Typography';
 import type {Colors} from './designTheme';
 import type {IconName} from './Icons';
 import {Icon} from './Icons';

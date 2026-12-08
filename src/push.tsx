@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {AppState,Platform,Text,View} from 'react-native';
+import {AppState,Platform,View} from 'react-native';
+import {Text} from './Typography';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import {supabase} from './backend';

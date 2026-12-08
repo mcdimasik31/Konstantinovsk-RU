@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Animated,Easing,Pressable,StyleSheet,Text,View} from 'react-native';
+import {Animated,Easing,Pressable,StyleSheet,View} from 'react-native';
+import {Text} from './Typography';
 import {Icon} from './Icons';
 import {navigationTabs,navGeometry,navPosition} from './navigationLogic';
 import type {Tab} from './navigationLogic';

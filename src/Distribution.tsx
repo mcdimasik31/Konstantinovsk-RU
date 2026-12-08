@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
-import {AppState,Linking,Text,View} from 'react-native';
+import {AppState,Linking,View} from 'react-native';
+import {Text} from './Typography';
 import {supabase} from './backend';
 import {ProButton} from './DesignUI';
 import {APP_VERSION,newerVersion,trustedDistributionLink} from './technicalLogic';
