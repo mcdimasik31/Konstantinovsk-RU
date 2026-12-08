@@ -2,7 +2,7 @@ export type CommunityKind='group'|'channel'|'page';
 export type CommunityPrivacy='open'|'closed';
 export type CommunityRole='owner'|'admin'|'moderator'|'member';
 export const kinds:Record<CommunityKind,string>={group:'Группа',channel:'Канал',page:'Публичная страница'};
-export const normalizeSlug=(s:string)=>s.trim().toLowerCase();
+export const normalizeSlug=(s:string)=>s.trim().replace(/^@+/,'').toLowerCase();
 export const validCommunity=(name:string,slug:string,about:string)=>name.trim().length>=2&&name.trim().length<=70&&/^[a-z0-9_]{3,30}$/.test(normalizeSlug(slug))&&about.length<=500;
 export const validCommunityPost=(s:string)=>s.trim().length>0&&s.length<=3000;
 export const canManage=(role:string|null)=>role==='owner'||role==='admin'||role==='moderator';

@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,Image,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Alert,Image,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {Text,TextInput} from './Typography';
 import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';
 import {decode} from 'base64-arraybuffer';
@@ -8,6 +9,7 @@ import {friendAction,mediaPath,profileSections,validSearch,validStatus,validVeri
 import type {Person,Section,Visibility} from './profileLogic';
 import type {Colors} from './designTheme';
 import {CategoryGroup,CategoryRow} from './CategoryUI';
+import {BadgeName,useBadges,ShareObject} from './GovernanceUI';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Extra={status:string;visibility:Visibility;discoverable:boolean;avatar:boolean;cover:boolean;verified:boolean};
 type Stats={friends:number;followers:number;following:number;incoming:number;verification:string;can_review:boolean};
@@ -30,6 +32,7 @@ export function ProfileMedia({id,kind,enabled,c,revision=0}:{id:string;kind:'ava
 export type ProfileArea='appearance'|'privacy'|'people'|'blocked'|'verification';
 export function ProfilePro({uid,colors:c,area='appearance'}:{uid:string;colors:Colors;area?:ProfileArea}){
  const [extra,setExtra]=useState<Extra>(initial),[draft,setDraft]=useState<Extra>(initial),[stats,setStats]=useState<Stats>(counts),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0),[section,setSection]=useState<Section>(area==='blocked'?'blocked':'search'),[query,setQuery]=useState(''),[rows,setRows]=useState<Person[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[reason,setReason]=useState(''),[queue,setQueue]=useState<Review[]>([]),[reviewOpen,setReviewOpen]=useState(false);
+ const badges=useBadges('profile',rows.map(p=>p.id),uid);
  const lock=useRef(false),active=useRef(true);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  const client=supabase;
@@ -80,8 +83,8 @@ export function ProfilePro({uid,colors:c,area='appearance'}:{uid:string;colors:C
  {section!=='search'&&button('Обновить список',()=>void run(()=>list()))}
  {!rows.length&&!busy&&text(section==='search'?'Введите минимум два символа и нажмите «Найти жителей».':'Список пуст.',true)}
  {rows.map(p=>{const action=friendAction(p.friend_state);return <View key={p.id} style={[s.person,{borderColor:c.line}]}>
- <View style={s.row}><ProfileMedia id={p.id} kind="avatar" enabled={p.avatar&&!p.blocked} c={c}/><View style={{flex:1}}>{text(p.display_name+(p.verified?' ✓':''))}{text('@'+p.username,true)}</View></View>
- {p.full_profile&&!p.blocked&&<>{p.cover&&<ProfileMedia id={p.id} kind="cover" enabled c={c}/>} {!!p.status&&text(p.status)}{!!p.bio&&text(p.bio,true)}</>}
+ <View style={s.row}><ProfileMedia id={p.id} kind="avatar" enabled={p.avatar&&!p.blocked} c={c}/><View style={{flex:1}}><BadgeName c={c} name={p.display_name} color={badges[p.id]}/>{text('@'+p.username,true)}</View></View>
+ {p.full_profile&&!p.blocked&&<><ShareObject c={c} kind="profile" id={p.id}/>{p.cover&&<ProfileMedia id={p.id} kind="cover" enabled c={c}/>} {!!p.status&&text(p.status)}{!!p.bio&&text(p.bio,true)}</>}
  {!p.full_profile&&!p.blocked&&text('Данные профиля ограничены настройками приватности.',true)}
  {p.blocked?button('Разблокировать',()=>act(p,'unblock')):<>{button(p.following?'Отписаться':'Подписаться',()=>act(p,p.following?'unfollow':'follow'))}{button(action.label,()=>act(p,action.operation))}{p.friend_state==='incoming'&&button('Отклонить заявку',()=>act(p,'remove_friend'))}{button('Заблокировать',()=>confirm(p))}</>}
  </View>;})}

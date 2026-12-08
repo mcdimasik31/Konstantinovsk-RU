@@ -2,7 +2,7 @@
   "expo": {
     "name": "КОНСТАНТИНОВСК.RU",
     "slug": "konstantinovsk-ru",
-    "version": "0.9.8",
+    "version": "0.9.9",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -11,6 +11,23 @@
       "versionCode": 1,
       "permissions": [
         "android.permission.VIBRATE"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "konstantinovsk.ru",
+              "pathPrefix": "/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "plugins": [
@@ -45,7 +62,112 @@
           "defaultChannel": "city",
           "color": "#FFFFFF"
         }
+      ],
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Montserrat",
+                "fontDefinitions": [
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/100Thin/Montserrat_100Thin.ttf",
+                    "weight": 100,
+                    "style": "normal"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/100Thin_Italic/Montserrat_100Thin_Italic.ttf",
+                    "weight": 100,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/200ExtraLight/Montserrat_200ExtraLight.ttf",
+                    "weight": 200,
+                    "style": "normal"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/200ExtraLight_Italic/Montserrat_200ExtraLight_Italic.ttf",
+                    "weight": 200,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/300Light/Montserrat_300Light.ttf",
+                    "weight": 300,
+                    "style": "normal"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/300Light_Italic/Montserrat_300Light_Italic.ttf",
+                    "weight": 300,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/400Regular/Montserrat_400Regular.ttf",
+                    "weight": 400,
+                    "style": "normal"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/400Regular_Italic/Montserrat_400Regular_Italic.ttf",
+                    "weight": 400,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/500Medium/Montserrat_500Medium.ttf",
+                    "weight": 500,
+                    "style": "normal"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/500Medium_Italic/Montserrat_500Medium_Italic.ttf",
+                    "weight": 500,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/600SemiBold/Montserrat_600SemiBold.ttf",
+                    "weight": 600,
+                    "style": "normal"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/600SemiBold_Italic/Montserrat_600SemiBold_Italic.ttf",
+                    "weight": 600,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/700Bold/Montserrat_700Bold.ttf",
+                    "weight": 700,
+                    "style": "normal"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/700Bold_Italic/Montserrat_700Bold_Italic.ttf",
+                    "weight": 700,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/800ExtraBold/Montserrat_800ExtraBold.ttf",
+                    "weight": 800,
+                    "style": "normal"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/800ExtraBold_Italic/Montserrat_800ExtraBold_Italic.ttf",
+                    "weight": 800,
+                    "style": "italic"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/900Black/Montserrat_900Black.ttf",
+                    "weight": 900,
+                    "style": "normal"
+                  },
+                  {
+                    "path": "./node_modules/@expo-google-fonts/montserrat/900Black_Italic/Montserrat_900Black_Italic.ttf",
+                    "weight": 900,
+                    "style": "italic"
+                  }
+                ]
+              }
+            ]
+          }
+        }
       ]
-    ]
+    ],
+    "scheme": "konstantinovsk"
   }
 }

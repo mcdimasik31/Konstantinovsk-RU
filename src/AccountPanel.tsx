@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,AppState,BackHandler,Image,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Alert,AppState,BackHandler,Image,Pressable,StyleSheet,View} from 'react-native';
+import {Text,TextInput} from './Typography';
 import type {Session} from '@supabase/supabase-js';
 import {supabase,checkAuthConnection} from './backend';
 import {explainAuth as explain} from './authErrors';
@@ -9,6 +10,8 @@ import {ProfilePro,ProfileMedia} from './ProfilePro';
 import type {ProfileArea} from './ProfilePro';
 import {CategoryGroup,CategoryRow} from './CategoryUI';
 import {APP_VERSION} from './technicalLogic';
+import {BadgeName,useStaff,ShareObject} from './GovernanceUI';
+import {badgeForRole} from './governanceLogic';
 import {normalizeEmail,normalizeUsername,validEmail,validPassword,validCode,validProfile} from './accountValidation';
 import type {Colors} from './designTheme';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
@@ -32,6 +35,8 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
   return()=>{alive=false;subscription.unsubscribe();sub.remove();client.auth.stopAutoRefresh();};
  },[]);
  const uid=session?.user.id;
+ const role=useStaff(uid,visible),[share,setShare]=useState(false);
+ useEffect(()=>setShare(false),[uid]);
  useEffect(()=>{if(visible)onPageChange();},[page,visible]);
  useEffect(()=>{setPage('root');setAvatar(false);setVerified(false);savedProfile.current=blank;},[uid]);
  useEffect(()=>{if(!supabase||!uid||!visible||page!=='root')return;let alive=true;Promise.resolve(supabase.from('kr_profiles').select('avatar,verified').eq('id',uid).maybeSingle()).then(({data,error})=>{if(alive){setAvatar(!error&&!!data?.avatar);setVerified(!error&&!!data?.verified);}}).catch(()=>{if(alive){setAvatar(false);setVerified(false);}});return()=>{alive=false;};},[uid,visible,page]);
@@ -67,9 +72,9 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  if(signedIn&&session&&uid)return <View style={{gap:16}}>
  {page==='root'?<>
  <Text accessibilityRole="header" style={{color:c.text,fontSize:25,fontWeight:'800',textAlign:'center',paddingVertical:8}}>Профиль</Text>
- <View style={[s.card,{backgroundColor:c.card,borderColor:c.line,flexDirection:'row',alignItems:'center'}]}>{profileReady&&avatar?<ProfileMedia key={uid+'-summary'} id={uid} kind="avatar" enabled c={c}/>:<Avatar c={c} name={profile.display_name||'Профиль'} size={64}/>}<View style={{flex:1,gap:5}}><Text style={{color:c.text,fontSize:20,fontWeight:'800'}}>{profile.display_name||'Мой профиль'}{verified?' ✓':''}</Text>{text(profile.username?'@'+profile.username:session.user.email||'',true)}{!!profile.username&&text(session.user.email||'',true)}</View></View>
+ <View style={[s.card,{backgroundColor:c.card,borderColor:c.line,flexDirection:'row',alignItems:'center'}]}>{profileReady&&avatar?<ProfileMedia key={uid+'-summary'} id={uid} kind="avatar" enabled c={c}/>:<Avatar c={c} name={profile.display_name||'Профиль'} size={64}/>}<View style={{flex:1,gap:5}}><BadgeName c={c} size={20} name={profile.display_name||'Мой профиль'} color={badgeForRole(role)}/>{text(profile.username?'@'+profile.username:session.user.email||'',true)}{!!profile.username&&text(session.user.email||'',true)}</View></View>
  {!profileReady?text('Загрузка профиля… При ошибке перезапустите приложение.',true):editing&&!savedProfile.current.username?editForm:<>
- <CategoryGroup c={c} title="Аккаунт"><CategoryRow c={c} icon="user" label="Управление профилем" onPress={()=>open('edit')}/><CategoryRow c={c} icon="image" label="Фото и обложка" onPress={()=>open('appearance')}/><CategoryRow c={c} icon="shield" label="Пароль и безопасность" onPress={()=>open('security')}/><CategoryRow c={c} icon="communities" label="Друзья и подписчики" onPress={()=>open('people')}/><CategoryRow c={c} icon="lock" label="Конфиденциальность" onPress={()=>open('privacy')}/><CategoryRow c={c} icon="ban" label="Чёрный список" onPress={()=>open('blocked')}/><CategoryRow c={c} icon="check" label="Верификация" value={verified?'Подтверждён':undefined} last onPress={()=>open('verification')}/></CategoryGroup>
+ <CategoryGroup c={c} title="Аккаунт"><CategoryRow c={c} icon="share" label="Ссылка и QR-код профиля" onPress={()=>setShare(true)}/><CategoryRow c={c} icon="user" label="Управление профилем" onPress={()=>open('edit')}/><CategoryRow c={c} icon="image" label="Фото и обложка" onPress={()=>open('appearance')}/><CategoryRow c={c} icon="shield" label="Пароль и безопасность" onPress={()=>open('security')}/><CategoryRow c={c} icon="communities" label="Друзья и подписчики" onPress={()=>open('people')}/><CategoryRow c={c} icon="lock" label="Конфиденциальность" onPress={()=>open('privacy')}/><CategoryRow c={c} icon="ban" label="Чёрный список" onPress={()=>open('blocked')}/><CategoryRow c={c} icon="check" label="Верификация" value={verified?'Подтверждён':undefined} last onPress={()=>open('verification')}/></CategoryGroup>
  </>}
  <CategoryGroup c={c} title="Настройки"><CategoryRow c={c} icon="bell" label="Уведомления" onPress={()=>open('notifications')}/><CategoryRow c={c} icon="moon" label="Тема" value={themeLabel} onPress={()=>open('theme')}/><CategoryRow c={c} icon="refresh" label="Обновления и MAX" last onPress={()=>open('updates')}/></CategoryGroup>
  <CategoryGroup c={c} title="Поддержка"><CategoryRow c={c} icon="info" label="О приложении" onPress={()=>open('about')}/><CategoryRow c={c} icon="helpCircle" label="Помощь" last onPress={()=>open('help')}/></CategoryGroup>
@@ -86,6 +91,7 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  {page==='help'&&<View style={{gap:12}}><CategoryGroup c={c} title="Быстрые действия"><CategoryRow c={c} icon="home" label="Вернуться к ленте" onPress={onHome}/><CategoryRow c={c} icon="refresh" label="Проверить подключение" last navigate={false} disabled={busy} onPress={()=>void perform(async()=>setMessage(await checkAuthConnection()))}/></CategoryGroup>{text('Жалобы на контент доступны в меню соответствующей публикации или городской записи. Не передавайте пароли и коды подтверждения другим людям.',true)}</View>}
  </>}
  <View style={{display:page==='notifications'&&profileReady&&!!savedProfile.current.username?'flex':'none'}}>{profileReady&&!!savedProfile.current.username&&<PushPreferences key={'push-'+uid} uid={uid} c={c}/>}</View>
+ {share&&<ShareObject c={c} kind="profile" id={uid} open onClose={()=>setShare(false)}/>}
  {busy&&<ActivityIndicator color={c.muted}/>} {!!message&&<Text accessibilityLiveRegion="polite" style={{color:c.text,lineHeight:20}}>{message}</Text>}
  </View>;
  return <View style={{gap:16}}><View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}>

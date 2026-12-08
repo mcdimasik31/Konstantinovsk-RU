@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,Image,Pressable,StyleSheet,Text,TextInput,View,ScrollView} from 'react-native';
+import {ActivityIndicator,Alert,Image,Pressable,StyleSheet,View,ScrollView} from 'react-native';
+import {Text,TextInput} from './Typography';
 import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';
 import {decode} from 'base64-arraybuffer';
@@ -10,6 +11,7 @@ import type {Colors} from './designTheme';
 import {CategoryGroup,CategoryRow,FilterStrip} from './CategoryUI';
 import {ContextActions,Sheet,PhotoViewer} from './ExperienceUI';
 import type {MenuAction} from './ExperienceUI';
+import {BadgeName,useBadges,EntityVerification,ShareObject} from './GovernanceUI';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Entry={id:string;author_id:string;author_name:string;username:string;category:CityCategory;subtype:string;title:string;description:string;price:number|null;address:string;event_date:string|null;contact:string;photo:boolean;state:string;created_at:string;saved:boolean;supported:boolean;support_count:number};
 type Section='all'|'mine'|'saved';
@@ -30,7 +32,8 @@ export function CityServices({category,colors:c,onProfile}:{category:CityCategor
 }
 function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors}){
  const client=supabase!,meta=categories[category],empty=():CityDraft=>({title:'',description:'',subtype:Object.keys(meta.types)[0],price:'',address:'',date:'',contact:''});
- const [section,setSection]=useState<Section>('all'),[query,setQuery]=useState(''),[sub,setSub]=useState(''),[sort,setSort]=useState<Sort>('new'),[rows,setRows]=useState<Entry[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[form,setForm]=useState<CityDraft|null>(null),[edit,setEdit]=useState<Entry|null>(null),[photo,setPhoto]=useState<ImagePicker.ImagePickerAsset|null>(null),[dropPhoto,setDropPhoto]=useState(false),[report,setReport]=useState<Entry|null>(null),[reason,setReason]=useState(''),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[filters,setFilters]=useState(false),[filterSub,setFilterSub]=useState(''),[filterSort,setFilterSort]=useState<Sort>('new');
+ const [section,setSection]=useState<Section>('all'),[query,setQuery]=useState(''),[sub,setSub]=useState(''),[sort,setSort]=useState<Sort>('new'),[rows,setRows]=useState<Entry[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[form,setForm]=useState<CityDraft|null>(null),[edit,setEdit]=useState<Entry|null>(null),[photo,setPhoto]=useState<ImagePicker.ImagePickerAsset|null>(null),[dropPhoto,setDropPhoto]=useState(false),[report,setReport]=useState<Entry|null>(null),[reason,setReason]=useState(''),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[filters,setFilters]=useState(false),[filterSub,setFilterSub]=useState(''),[filterSort,setFilterSort]=useState<Sort>('new'),[shareId,setShareId]=useState<string|null>(null),[verifyId,setVerifyId]=useState<string|null>(null);
+ const badges=useBadges('city',rows.map(v=>v.id),uid);
  const lock=useRef(false),alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const call=async(name:string,args:Record<string,unknown>)=>{const {data,error:e}=await client.rpc(name,args);if(e)throw e;return data;};
@@ -78,12 +81,14 @@ function CitySession({uid,category,c}:{uid:string;category:CityCategory;c:Colors
  <ProButton c={c} label="Применить" primary disabled={busy} onPress={()=>{setFilters(false);setSub(filterSub);setSort(filterSort);setRows([]);void run(()=>load(section,query,filterSub,filterSort));}}/>
  <ProButton c={c} label="Сбросить фильтры" onPress={()=>{setFilterSub('');setFilterSort('new');}}/>
  </Sheet>
- {rows.map(v=><View key={v.id} style={card}>{text((meta.types[v.subtype]||v.subtype)+' · '+(v.state==='draft'?'Черновик':v.state==='closed'?'Закрыто':'Активно'),true)}{heading(v.title)}{v.photo&&<Photo entry={v} c={c} revision={revision}/>}
+ {rows.map(v=><View key={v.id} style={card}>{text((meta.types[v.subtype]||v.subtype)+' · '+(v.state==='draft'?'Черновик':v.state==='closed'?'Закрыто':'Активно'),true)}<BadgeName c={c} name={v.title} color={badges[v.id]} size={21}/>{v.photo&&<Photo entry={v} c={c} revision={revision}/>}
  {v.price!==null&&heading(Number(v.price).toLocaleString('ru-RU')+' ₽')}{text(v.description)}{!!v.event_date&&text('Дата: '+v.event_date)}{!!v.address&&text('Адрес: '+v.address)}{!!v.contact&&text('Связь: '+v.contact)}{text(v.author_name+' @'+v.username,true)}
  {v.state==='active'&&<View style={s.row}>{button(v.saved?'В избранном':'В избранное',()=>action(v,v.saved?'unsave':'save'),v.saved)}{category==='ideas'&&button((v.supported?'✓ ':'')+'Поддержать · '+v.support_count,()=>action(v,v.supported?'unsupport':'support'),v.supported)}</View>}
- {v.state==='draft'&&v.author_id===uid&&button('Продолжить',()=>start(v),true)}<ContextActions c={c} disabled={busy} items={v.author_id===uid?[{label:'Изменить',icon:'edit',onPress:()=>start(v)},...(v.state==='active'?[{label:'Закрыть запись',icon:'close',onPress:()=>action(v,'close')} as MenuAction]:v.state==='closed'?[{label:'Возобновить',icon:'refresh',onPress:()=>action(v,'reopen')} as MenuAction]:[]),{label:'Удалить',icon:'trash',danger:true,onPress:()=>confirm(v)}]:v.state==='active'?[{label:'Жалоба',icon:'flag',onPress:()=>{setReason('');setReport(v);}}]:[]}/>
+ {v.state==='draft'&&v.author_id===uid&&button('Продолжить',()=>start(v),true)}<ContextActions c={c} disabled={busy} items={[...(v.state==='active'?[{label:'Поделиться',icon:'share',onPress:()=>setShareId(v.id)} as MenuAction]:[]),...(v.author_id===uid&&v.state==='active'&&['business','places'].includes(category)?[{label:'Верификация',icon:'check',onPress:()=>setVerifyId(v.id)} as MenuAction]:[]),...(v.author_id===uid?[{label:'Изменить',icon:'edit',onPress:()=>start(v)},...(v.state==='active'?[{label:'Закрыть запись',icon:'close',onPress:()=>action(v,'close')} as MenuAction]:v.state==='closed'?[{label:'Возобновить',icon:'refresh',onPress:()=>action(v,'reopen')} as MenuAction]:[]),{label:'Удалить',icon:'trash',danger:true,onPress:()=>confirm(v)}]:v.state==='active'?[{label:'Жалоба',icon:'flag',onPress:()=>{setReason('');setReport(v);}} as MenuAction]:[])]}/>
  </View>)}{!rows.length&&!busy&&<EmptyState c={c} icon={category} title="Записи не найдены" description="Измени фильтры или добавь новую запись."/>}{more&&button('Загрузить ещё',()=>void run(()=>load(section,query,sub,sort,page+30)))}
  </>}
+ {shareId&&<ShareObject c={c} kind="city" id={shareId} open onClose={()=>setShareId(null)}/>}
+ <Sheet c={c} title="Верификация организации" open={!!verifyId} onClose={()=>setVerifyId(null)}>{verifyId&&<EntityVerification key={verifyId} c={c} kind="city" id={verifyId}/>}</Sheet>
  </View>;
 }
 const s=StyleSheet.create({row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},card:{borderWidth:1,borderRadius:22,padding:16,gap:12},button:{minHeight:44,borderWidth:1,borderRadius:12,padding:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16},photo:{width:'100%',height:230,borderRadius:18}});

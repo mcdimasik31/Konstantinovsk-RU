@@ -43,6 +43,7 @@ const paths={
  logout:'M10 3H4v18h6M10 12h11m-4-4 4 4-4 4',
  more:'M5 12h.01M12 12h.01M19 12h.01',
  filter:'M4 6h16M7 12h10M10 18h4',
+ share:'M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8',
  heart: 'M20.8 4.8a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.4a5.5 5.5 0 0 0 0-7.8Z'
 } as const;
 export type IconName=keyof typeof paths;
