@@ -11,3 +11,5 @@ export function plotPoints<T extends {latitude:number;longitude:number}>(points:
 export const galleryKey=(uid:string,id:string,slot:number)=>uid+'/'+id+'/gallery-'+slot+'.jpg';
 
 export function mapEmbedUrl(lat:number,lon:number){const delta=.008;const bbox=[Math.max(-180,lon-delta),Math.max(-85,lat-delta),Math.min(180,lon+delta),Math.min(85,lat+delta)].join(',');return 'https://www.openstreetmap.org/export/embed.html?bbox='+encodeURIComponent(bbox)+'&layer=mapnik&marker='+encodeURIComponent(lat+','+lon);}
+
+export function distanceKm(a:{latitude:number;longitude:number},b:{latitude:number;longitude:number}){const rad=Math.PI/180,dlat=(b.latitude-a.latitude)*rad,dlon=(b.longitude-a.longitude)*rad;const h=Math.sin(dlat/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(dlon/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));}
