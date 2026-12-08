@@ -1,19 +1,19 @@
 name: Тестовая сборка APK
 on:
   push:
-    branches: [main]
+    branches: [main, testing-pro-0.9.22]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: android-test-apk
+  group: android-test-apk-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   sql:
     uses: ./.github/workflows/sql.yml
   build:
     needs: sql
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/testing-pro-0.9.22'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -75,6 +75,9 @@ jobs:
           npm run check:expo-deps
           npx expo install --check
           npm test
+          npm run test:ui
+          npm run lint
+          npm run format:check
           npm run typecheck
           npm run export:android
       - name: Генерация Android
