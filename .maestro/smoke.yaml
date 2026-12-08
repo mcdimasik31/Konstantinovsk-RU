@@ -1,7 +1,6 @@
 appId: ru.konstantinovsk.social
 ---
-- launchApp:
-    clearState: true
+- launchApp
 - extendedWaitUntil:
     visible: "КОНСТАНТИНОВСК.RU"
     timeout: 30000
