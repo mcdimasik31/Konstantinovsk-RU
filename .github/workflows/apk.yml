@@ -1,7 +1,7 @@
 name: Тестовая сборка APK
 on:
   push:
-    branches: [main, testing-pro-0.9.22]
+    branches: [main, testing-pro-0.9.22, chat-experience-0.9.23]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     uses: ./.github/workflows/sql.yml
   build:
     needs: sql
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/testing-pro-0.9.22'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/testing-pro-0.9.22' || github.ref == 'refs/heads/chat-experience-0.9.23'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
