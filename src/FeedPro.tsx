@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,AppState,Image,Modal,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {ActivityIndicator,Alert,AppState,Modal,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import {Text,TextInput} from './Typography';
+import {Image as ExpoImage} from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';
 import {File} from 'expo-file-system';
@@ -34,7 +35,7 @@ function Movie({url}:{url:string}){const player=useVideoPlayer(url);return <Vide
 function Attachment({entry,c}:{entry:Entry;c:Colors}){
  const [url,setUrl]=useState(''),[viewer,setViewer]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(false);
  const load=async()=>{if(!supabase||loading)return;setLoading(true);setError(false);try{const {data,error:e}=await supabase.storage.from(bucket).createSignedUrl(entry.media_key,120);if(e||!data?.signedUrl)throw e||Error('media');setUrl(data.signedUrl);}catch{setError(true);setUrl('');}finally{setLoading(false);}};
- return <View style={{gap:6}}>{url?(entry.media==='image'?<Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><Image source={{uri:url,cache:'reload'}} resizeMode="contain" style={s.media} onError={()=>{setUrl('');setError(true);}}/></Pressable>:<Movie url={url}/>):null}
+ return <View style={{gap:6}}>{url?(entry.media==='image'?<Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><ExpoImage source={{uri:url}} cachePolicy="none" contentFit="contain" recyclingKey={url} style={s.media} onError={()=>{setUrl('');setError(true);}}/></Pressable>:<Movie url={url}/>):null}
  <Pressable onPress={()=>url?setUrl(''):void load()} disabled={loading} style={[s.button,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'600'}}>{loading?'Загрузка…':url?'Закрыть вложение':error?'Повторить загрузку':entry.media==='image'?'Открыть фотографию':'Смотреть видео'}</Text></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></View>;
 }
 export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRequest,onRefreshDone,onProfile}:{colors:Colors;visible:boolean;composeRequest:number;searchRequest:number;refreshRequest:number;onRefreshDone:()=>void;onProfile:()=>void}){
