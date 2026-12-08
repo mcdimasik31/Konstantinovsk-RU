@@ -1,9 +1,10 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {Image,Modal,Platform,Pressable,ScrollView,StyleSheet,Vibration,View} from 'react-native';
+import {Image,Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import Animated,{useSharedValue,useAnimatedStyle,withSpring,FadeInDown,ReduceMotion} from 'react-native-reanimated';
 import {Gesture,GestureDetector,GestureHandlerRootView} from 'react-native-gesture-handler';
 import {scheduleOnRN} from 'react-native-worklets';
 import {MotionPress} from './MotionUI';
+import * as Haptics from 'expo-haptics';
 import {motion} from './motionLogic';
 import {Text} from './Typography';
 import type {Colors} from './designTheme';
@@ -13,7 +14,7 @@ import {useReducedMotion,ProButton} from './DesignUI';
 import {horizontalIntent,replySwipe} from './experienceLogic';
 import {SafeAreaView} from 'react-native-safe-area-context';
 export type MenuAction={label:string;icon:IconName;onPress:()=>void;danger?:boolean};
-export function tactile(){if(Platform.OS==='android')Vibration.vibrate(12);}
+export function tactile(){if(Platform.OS==='android')void Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick).catch(()=>{});else if(Platform.OS==='ios')void Haptics.selectionAsync().catch(()=>{});}
 export function ContextActions({c,items,disabled=false,open:controlled,onOpenChange,leading}:{c:Colors;items:MenuAction[];disabled?:boolean;open?:boolean;onOpenChange?:(v:boolean)=>void;leading?:React.ReactNode}){
  const [local,setLocal]=useState(false),open=controlled??local;
  const set=(v:boolean)=>{if(onOpenChange)onOpenChange(v);else setLocal(v);};
