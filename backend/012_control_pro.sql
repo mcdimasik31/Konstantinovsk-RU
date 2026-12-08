@@ -217,6 +217,7 @@ grant execute on function public.kr_activity_ping(),public.kr_control_analytics(
 create or replace function public.kr_post_delete(pid uuid)
 returns void language plpgsql security definer set search_path='' as $$
 begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('kr:admin:roles',0));
  update public.kr_posts set deleted=true where id=pid and author=public.kr_active_uid();
  if not found then raise exception 'Публикация недоступна';end if;
  delete from public.kr_restore_queue where kind='post' and item=pid and author=public.kr_active_uid();
