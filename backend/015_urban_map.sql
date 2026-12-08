@@ -43,4 +43,59 @@ begin
 end $$;
 revoke all on function public.kr_map_publish(uuid,boolean),public.kr_map_status(uuid) from public,anon,authenticated;
 grant execute on function public.kr_map_publish(uuid,boolean),public.kr_map_status(uuid) to authenticated;
+
+-- Native card details; coordinates are the only content sent to the map WebView.
+create or replace function public.kr_map_card(item uuid)
+returns jsonb language sql stable security definer set search_path='' as $$
+ select jsonb_build_object('id',e.id,'author_id',e.author,'category',e.category,'title',e.title,'description',e.description,'address',e.address,'photo',e.photo,'hours',d.hours_text,'website',d.website)
+ from public.kr_city_entries e join public.kr_city_details d on d.entry_id=e.id join public.kr_map_curated q on q.entry_id=e.id join public.kr_profiles p on p.id=e.author
+ where e.id=item and e.category in('business','places','events') and e.state='active' and p.visibility='members' and d.latitude between 47.50 and 47.66 and d.longitude between 40.99 and 41.20 and public.kr_city_visible(e.id)
+$$;
+create table if not exists public.kr_ad_banners(id uuid primary key default gen_random_uuid(),title text not null check(char_length(btrim(title)) between 3 and 90),body text not null check(char_length(btrim(body)) between 3 and 200),created_at timestamptz not null default now(),author uuid references public.kr_profiles on delete set null);
+alter table public.kr_ad_banners enable row level security;
+revoke all on public.kr_ad_banners from public,anon,authenticated;
+create or replace function public.kr_banner_list()
+returns table(id uuid,title text,body text) language sql stable security definer set search_path='' as $$
+ select b.id,b.title,b.body from public.kr_ad_banners b where public.kr_active_uid() is not null order by b.created_at desc,b.id limit 10
+$$;
+create or replace function public.kr_banner_add(title_value text,body_value text)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare item uuid;
+begin
+ perform public.kr_admin_require(2);
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('kr:banner',0));
+ if (select count(*) from public.kr_ad_banners)>=10 then raise exception 'Не более 10 баннеров';end if;
+ insert into public.kr_ad_banners(title,body,author) values(btrim(title_value),btrim(body_value),public.kr_active_uid()) returning id into item;
+ perform public.kr_admin_log('banner_add',item::text,'Добавлен рекламный баннер');
+ return item;
+end $$;
+create or replace function public.kr_banner_remove(item uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ perform public.kr_admin_require(2);
+ delete from public.kr_ad_banners where id=item;
+ if found then perform public.kr_admin_log('banner_remove',item::text,'Снят рекламный баннер');end if;
+end $$;
+revoke all on function public.kr_map_card(uuid),public.kr_banner_list(),public.kr_banner_add(text,text),public.kr_banner_remove(uuid) from public,anon,authenticated;
+grant execute on function public.kr_map_card(uuid),public.kr_banner_list(),public.kr_banner_add(text,text),public.kr_banner_remove(uuid) to authenticated;
+
+create or replace function public.kr_message_react(item uuid,emoji_value text)
+returns void language plpgsql security definer set search_path='' as $$
+declare me uuid:=public.kr_active_uid();
+begin
+ if not public.kr_chat_message_access(item) or emoji_value is null or emoji_value not in('','like','love','fire') then raise exception 'Недоступно' using errcode='42501';end if;
+ if emoji_value='' then delete from public.kr_message_reactions where mid=item and user_id=me;
+ else insert into public.kr_message_reactions values(item,me,emoji_value) on conflict(mid,user_id) do update set emoji=excluded.emoji;end if;
+ if not public.kr_is_city_chat((select chat_id from public.kr_messages where id=item)) then perform public.kr_chat_notify((select chat_id from public.kr_messages where id=item));end if;
+end $$;
+create or replace function public.kr_chat_pin(cid_value uuid,item uuid)
+returns void language plpgsql security definer set search_path='' as $$
+declare me uuid:=public.kr_active_uid();
+begin
+ if not public.kr_chat_access(cid_value) or not exists(select 1 from public.kr_chats c where c.id=cid_value and (c.kind='direct' or c.owner=me or (public.kr_is_city_chat(c.id) and public.kr_admin_rank(me)>=1))) then raise exception 'Недостаточно прав' using errcode='42501';end if;
+ if item is null then delete from public.kr_chat_pins where cid=cid_value;perform public.kr_chat_notify(cid_value);return;end if;
+ if not public.kr_chat_message_access(item) or not exists(select 1 from public.kr_messages where id=item and chat_id=cid_value) then raise exception 'Недоступно' using errcode='42501';end if;
+ insert into public.kr_chat_pins values(cid_value,item) on conflict(cid) do update set mid=excluded.mid;
+ perform public.kr_chat_notify(cid_value);
+end $$;
 commit;
