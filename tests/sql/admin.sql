@@ -46,12 +46,12 @@ end $$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000052',true);
 select public.kr_post_action(current_setting('test.pid')::uuid,'report','Test content complaint');
-do $ begin
+do $$ begin
  if not exists(select 1 from public.kr_admin_reports(0) where target_id=current_setting('test.pid')::uuid) then raise exception 'report missing';end if;
-end $;
+end $$;
 select public.kr_admin_resolve('post',current_setting('test.pid')::uuid,auth.uid(),'hide','Test report resolution');
-do $ begin
+do $$ begin
  if exists(select 1 from public.kr_admin_reports(0) where target_id=current_setting('test.pid')::uuid) then raise exception 'resolved report returned';end if;
  if exists(select 1 from public.kr_feed('all','',0) where id=current_setting('test.pid')::uuid) then raise exception 'hidden post leaked';end if;
-end $;
+end $$;
 rollback;
