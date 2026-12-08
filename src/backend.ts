@@ -18,7 +18,7 @@ const storage = {
   // At most 400 Unicode code points per chunk; below 2 KB even with UTF-8.
   const chars=Array.from(value), count=Math.max(1,Math.ceil(chars.length/400));if(count>256)throw Error('Session too large');
   for(let i=0;i<count;i++)await SecureStore.setItemAsync(slotKey(key,slot,i),chars.slice(i*400,(i+1)*400).join(''));
-  await SecureStore.setItemAsync(key+'.manifest',JSON.stringify({slot,count,digest:await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,value)}));await clearSlot(key,previous);
+  await SecureStore.setItemAsync(key+'.manifest',JSON.stringify({slot,count,digest:await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,value)}));await clearSlot(key,previous).catch(()=>{});
  },
  async removeItem(key:string) { const m=await manifest(key);await SecureStore.deleteItemAsync(key+'.manifest');await clearSlot(key,m); }
 };
