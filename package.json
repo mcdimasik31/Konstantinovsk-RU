@@ -36,7 +36,8 @@
     "expo-font": "~55.0.8",
     "@expo-google-fonts/montserrat": "0.4.2",
     "react-native-qrcode-svg": "6.3.57",
-    "expo-sharing": "~55.0.25"
+    "expo-sharing": "~55.0.25",
+    "react-native-webview": "13.16.0"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",

@@ -9,3 +9,5 @@ export function coordinates(a:string,b:string):[number|null,number|null]|null{if
 export function mapUrl(lat:number,lon:number){return 'https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=17/'+lat+'/'+lon;}
 export function plotPoints<T extends {latitude:number;longitude:number}>(points:T[]){if(!points.length)return [];const minX=Math.min(...points.map(p=>p.longitude)),maxX=Math.max(...points.map(p=>p.longitude)),minY=Math.min(...points.map(p=>p.latitude)),maxY=Math.max(...points.map(p=>p.latitude));const spanX=Math.max(.005,maxX-minX),spanY=Math.max(.005,maxY-minY);return points.map(p=>({...p,x:50+(p.longitude-(minX+maxX)/2)/spanX*84,y:50-(p.latitude-(minY+maxY)/2)/spanY*84}));}
 export const galleryKey=(uid:string,id:string,slot:number)=>uid+'/'+id+'/gallery-'+slot+'.jpg';
+
+export function mapEmbedUrl(lat:number,lon:number){const delta=.008;const bbox=[Math.max(-180,lon-delta),Math.max(-85,lat-delta),Math.min(180,lon+delta),Math.min(85,lat+delta)].join(',');return 'https://www.openstreetmap.org/export/embed.html?bbox='+encodeURIComponent(bbox)+'&layer=mapnik&marker='+encodeURIComponent(lat+','+lon);}

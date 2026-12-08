@@ -2,12 +2,13 @@ begin;
 -- 010: City PRO. No destructive changes to existing rows.
 alter table public.kr_posts add column if not exists news_category text not null default 'general' check(news_category in('general','city','culture','utilities','sport','official','poll'));
 alter table public.kr_posts add column if not exists news_pinned boolean not null default false;
+alter table public.kr_posts add column if not exists news_poll_closes_at timestamptz;
 create or replace function public.kr_news_meta(pid uuid,news_kind text,pin boolean)
 returns void language plpgsql security definer set search_path='' as $$
 begin
  perform public.kr_admin_require(1);
  if news_kind is null or news_kind not in('general','city','culture','utilities','sport','official','poll') or pin is null then raise exception 'Неверная категория';end if;
- update public.kr_posts set news_category=news_kind,news_pinned=pin and audience='members' where id=pid and author=public.kr_active_uid() and not deleted;
+ update public.kr_posts set news_category=case when news_poll_closes_at is not null then 'poll' else news_kind end,news_pinned=pin and audience='members' where id=pid and author=public.kr_active_uid() and not deleted;
  if not found then raise exception 'Запись недоступна' using errcode='42501';end if;
 end $$;
 create or replace function public.kr_news_create(content text,scope text,kind text,options text[],source_id uuid,news_kind text,pin boolean)
@@ -23,7 +24,7 @@ begin
  perform public.kr_post_edit(pid,content,scope);perform public.kr_news_meta(pid,news_kind,pin);
 end $$;
 create or replace function public.kr_news_feed(section text default 'all',query text default '',page_offset integer default 0,news_kind text default '')
-returns table(id uuid,author_id uuid,author_name text,username text,verified boolean,body text,audience text,media text,media_key text,poll text[],original_id uuid,original_body text,original_author text,published_at timestamptz,edited boolean,reactions bigint,comments bigint,my_reaction text,saved boolean,my_vote integer,votes bigint[],news_category text,news_pinned boolean)
+returns table(id uuid,author_id uuid,author_name text,username text,verified boolean,body text,audience text,media text,media_key text,poll text[],original_id uuid,original_body text,original_author text,published_at timestamptz,edited boolean,reactions bigint,comments bigint,my_reaction text,saved boolean,my_vote integer,votes bigint[],news_category text,news_pinned boolean,news_poll_closes_at timestamptz)
 language sql stable security definer set search_path='' as $$
  select p.id,p.author,a.display_name,a.username,a.verified,p.body,p.audience,p.media,
  case when p.media<>'none' then public.kr_post_media_path(p.author,p.id,p.media) else '' end,p.poll,p.original,o.body,oa.display_name,p.published_at,p.edited_at is not null,
@@ -32,7 +33,7 @@ language sql stable security definer set search_path='' as $$
  (select r.kind from public.kr_post_reactions r where r.post_id=p.id and r.user_id=public.kr_active_uid()),
  exists(select 1 from public.kr_post_saves s where s.post_id=p.id and s.user_id=public.kr_active_uid()),
  (select v.choice from public.kr_post_votes v where v.post_id=p.id and v.user_id=public.kr_active_uid()),
- array(select (select count(*) from public.kr_post_votes v where v.post_id=p.id and v.choice=i and not exists(select 1 from public.kr_blocks b where (b.blocker=public.kr_active_uid() and b.target=v.user_id) or (b.blocker=v.user_id and b.target=public.kr_active_uid()))) from generate_series(1,cardinality(p.poll)) i),p.news_category,p.news_pinned and p.audience='members' and public.kr_admin_rank(p.author)>0
+ array(select (select count(*) from public.kr_post_votes v where v.post_id=p.id and v.choice=i and not exists(select 1 from public.kr_blocks b where (b.blocker=public.kr_active_uid() and b.target=v.user_id) or (b.blocker=v.user_id and b.target=public.kr_active_uid()))) from generate_series(1,cardinality(p.poll)) i),p.news_category,p.news_pinned and p.audience='members' and public.kr_admin_rank(p.author)>0,p.news_poll_closes_at
  from public.kr_posts p join public.kr_profiles a on a.id=p.author left join public.kr_posts o on o.id=p.original left join public.kr_profiles oa on oa.id=o.author
  where public.kr_post_visible(p.id) and (coalesce(news_kind,'')='' or p.news_category=news_kind) and char_length(coalesce(query,''))<=100 and (coalesce(btrim(query),'')='' or strpos(lower(p.body||' '||a.display_name||' '||a.username||' '||coalesce(o.body,'')),lower(btrim(query)))>0)
  and case section when 'all' then true when 'mine' then p.author=public.kr_active_uid() when 'saved' then exists(select 1 from public.kr_post_saves s where s.post_id=p.id and s.user_id=public.kr_active_uid()) when 'following' then exists(select 1 from public.kr_follows f where f.follower=public.kr_active_uid() and f.target=p.author) else false end
@@ -201,4 +202,52 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.kr_news_meta(uuid,text,boolean),public.kr_news_create(text,text,text,text[],uuid,text,boolean),public.kr_news_edit(uuid,text,text,text,boolean),public.kr_news_feed(text,text,integer,text),public.kr_city_alert_list(),public.kr_city_alert_write(text,text,text,text,integer),public.kr_city_alert_retract(uuid,text),public.kr_city_detail_write(uuid,double precision,double precision,text,text),public.kr_city_detail(uuid),public.kr_city_map(),public.kr_events_month(date),public.kr_event_going(uuid,boolean),public.kr_business_link(uuid,uuid,boolean),public.kr_business_catalog(uuid),public.kr_business_review(uuid,integer,text),public.kr_business_reviews_list(uuid,integer),public.kr_business_review_remove(uuid,uuid,text),public.kr_city_gallery_set(uuid,integer,boolean),public.kr_global_search(text,text) from public,anon,authenticated;
 grant execute on function public.kr_news_create(text,text,text,text[],uuid,text,boolean),public.kr_news_edit(uuid,text,text,text,boolean),public.kr_news_feed(text,text,integer,text),public.kr_city_alert_list(),public.kr_city_alert_write(text,text,text,text,integer),public.kr_city_alert_retract(uuid,text),public.kr_city_detail_write(uuid,double precision,double precision,text,text),public.kr_city_detail(uuid),public.kr_city_map(),public.kr_events_month(date),public.kr_event_going(uuid,boolean),public.kr_business_link(uuid,uuid,boolean),public.kr_business_catalog(uuid),public.kr_business_review(uuid,integer,text),public.kr_business_reviews_list(uuid,integer),public.kr_business_review_remove(uuid,uuid,text),public.kr_city_gallery_set(uuid,integer,boolean),public.kr_global_search(text,text) to authenticated;
+create or replace function public.kr_post_action(pid uuid,operation text,value text default '')
+returns void language plpgsql security definer set search_path='' as $$
+declare me uuid:=public.kr_active_uid(); n integer;
+begin
+ if not public.kr_post_visible(pid) then raise exception 'Публикация недоступна';end if;
+ if operation='react' and value in('like','love','fire') then
+ insert into public.kr_post_reactions values(pid,me,value) on conflict(post_id,user_id) do update set kind=excluded.kind;
+ elsif operation='unreact' then delete from public.kr_post_reactions where post_id=pid and user_id=me;
+ elsif operation='save' then insert into public.kr_post_saves values(pid,me) on conflict do nothing;
+ elsif operation='unsave' then delete from public.kr_post_saves where post_id=pid and user_id=me;
+ elsif operation='vote' then
+ if exists(select 1 from public.kr_posts where id=pid and news_poll_closes_at is not null and news_poll_closes_at<=clock_timestamp()) then raise exception 'Голосование завершено';end if;
+ if value is null or value !~ '^[1-5]$' then raise exception 'Неверный голос';end if;
+ n:=value::integer;
+ if n>(select cardinality(poll) from public.kr_posts where id=pid) then raise exception 'Неверный голос';end if;
+ insert into public.kr_post_votes values(pid,me,n) on conflict(post_id,user_id) do update set choice=excluded.choice;
+ elsif operation='comment' then
+ if value is null or char_length(btrim(value)) not between 1 and 500 then raise exception 'Неверный комментарий';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(me::text||':comment',0));
+ if (select count(*) from public.kr_comments where author=me and created_at>now()-interval '1 minute')>=12 then raise exception 'Слишком много комментариев';end if;
+ insert into public.kr_comments(post_id,author,body) values(pid,me,btrim(value));
+ elsif operation='report' then
+ if value is null or char_length(btrim(value)) not between 5 and 500 then raise exception 'Укажите причину';end if;
+ insert into public.kr_post_reports(post_id,reporter,reason) values(pid,me,btrim(value)) on conflict do nothing;
+ else raise exception 'Неизвестное действие';end if;
+end $$;
+
+create or replace function public.kr_city_poll_create(question text,options text[],days integer)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare pid uuid;
+begin
+ perform public.kr_admin_require(1);
+ if question is null or char_length(btrim(question)) not between 5 and 300 or days is null or days not between 1 and 30 or coalesce(cardinality(options),0) not between 2 and 5 then raise exception 'Неверные параметры голосования';end if;
+ pid:=public.kr_news_create(question,'members','none',options,null,'poll',false);
+ update public.kr_posts set news_poll_closes_at=clock_timestamp()+make_interval(days=>days) where id=pid;
+ return pid;
+end $$;
+create or replace function public.kr_city_poll_close(pid uuid)
+returns void language plpgsql security definer set search_path='' as $$
+declare rank_value integer:=public.kr_admin_require(1); target uuid;
+begin
+ select author into target from public.kr_posts where id=pid and not deleted and news_poll_closes_at>clock_timestamp() for update;
+ if target is null or not public.kr_staff_can_manage(rank_value,target) then raise exception 'Недоступно' using errcode='42501';end if;
+ update public.kr_posts set news_poll_closes_at=clock_timestamp() where id=pid;
+ perform public.kr_admin_log('city_poll_close',pid::text,'Досрочное завершение голосования');
+end $$;
+revoke all on function public.kr_city_poll_create(text,text[],integer),public.kr_city_poll_close(uuid) from public,anon,authenticated;
+grant execute on function public.kr_city_poll_create(text,text[],integer),public.kr_city_poll_close(uuid) to authenticated;
 commit;

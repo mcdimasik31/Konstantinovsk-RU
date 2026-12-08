@@ -6,6 +6,8 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000101',true);
 insert into public.kr_profiles(id,display_name,username,bio) values(auth.uid(),'Admin 101','admin101','');
 select public.kr_news_create('City news test','members','none','{}',null,'city',true) as news \gset
+select public.kr_city_poll_create('Test city poll',array['Yes','No'],2) as poll \gset
+select set_config('test.poll',:'poll',true);
 select public.kr_city_alert_write('Test alert','Test utility alert','Test source','water',24) as alert \gset
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000102',true);
 insert into public.kr_profiles(id,display_name,username,bio) values(auth.uid(),'Member 102','member102','');
@@ -24,6 +26,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000103'
 insert into public.kr_profiles(id,display_name,username,bio) values(auth.uid(),'Member 103','member103','');
 select public.kr_event_going(:'event',true);
 select public.kr_business_review(:'business',5,'Test review');
+select public.kr_post_action(:'poll','vote','1');
 do $test$ begin
  if not exists(select 1 from public.kr_news_feed('all','',0,'city') where id=current_setting('test.news')::uuid and news_pinned) then raise exception 'news missing';end if;
  if (select count(*) from public.kr_city_alert_list())<>1 then raise exception 'alert missing';end if;
@@ -39,8 +42,11 @@ do $test$ begin
 end $test$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000102',true);
 update public.kr_profiles set visibility='private' where id=auth.uid();
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000101',true);
+select public.kr_city_poll_close(:'poll');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000103',true);
 do $test$ begin
+ begin perform public.kr_post_action(current_setting('test.poll')::uuid,'vote','2');raise exception 'closed poll accepted';exception when raise_exception then if sqlerrm<>'Голосование завершено' then raise;end if;end;
  if public.kr_city_detail(current_setting('test.business')::uuid) is not null or exists(select 1 from public.kr_global_search('Test product','market')) or exists(select 1 from public.kr_city_map() where id=current_setting('test.business')::uuid) or exists(select 1 from storage.objects where name='00000000-0000-0000-0000-000000000102/'||current_setting('test.product')||'/gallery-1.jpg') then raise exception 'private data leaked';end if;
 end $test$;
 rollback;
