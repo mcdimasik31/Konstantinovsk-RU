@@ -57,7 +57,9 @@
     "lottie-react-native": "~7.3.4",
     "@gorhom/bottom-sheet": "5.2.14",
     "react-native-keyboard-controller": "1.20.7",
-    "react-native-pager-view": "8.0.0"
+    "react-native-pager-view": "8.0.0",
+    "expo-document-picker": "~55.0.17",
+    "react-native-compressor": "1.19.2"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
