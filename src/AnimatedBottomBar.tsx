@@ -23,7 +23,7 @@ export function AnimatedBottomBar({tab,onChange}:{tab:Tab;onChange:(next:Tab)=>v
  {navigationTabs.map((v,i)=>{
  const selected=i===idx;
  return <Animated.View key={v.name} style={{width:width?widths[i]:undefined,flex:width?undefined:1,height:48,overflow:'hidden'}}><Pressable accessibilityRole="tab" accessibilityLabel={v.name} accessibilityState={{selected}} onPress={()=>onChange(v.name)} style={({pressed})=>[s.item,{opacity:pressed?.72:1}]}>
- <Icon name={v.icon} size={22} color={selected?'#FFFFFF':'#C5C5C9'}/>
+ <Icon name={v.icon} size={22} filled={selected} color={selected?'#FFFFFF':'#C5C5C9'}/>
  {width>0&&!g.compact&&<Animated.View pointerEvents="none" style={{width:widths[i].interpolate({inputRange:[g.inactive,g.active],outputRange:[0,Math.max(0,g.active-44)],extrapolate:'clamp'}),opacity:opacity[i],overflow:'hidden'}}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.75} style={s.label}>{v.name}</Text></Animated.View>}
  </Pressable></Animated.View>;
  })}

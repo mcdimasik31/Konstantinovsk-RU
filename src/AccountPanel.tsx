@@ -18,7 +18,7 @@ const blank:Profile={display_name:'',username:'',bio:''};
 const logo=require('../assets/icon.png');
 type Page='root'|'edit'|ProfileArea|'security'|'notifications'|'theme'|'updates'|'about'|'help';
 const pageTitles:Record<Page,string>={root:'Профиль',edit:'Управление профилем',appearance:'Фото и обложка',privacy:'Конфиденциальность',people:'Друзья и подписчики',blocked:'Чёрный список',verification:'Верификация',security:'Пароль и безопасность',notifications:'Уведомления',theme:'Оформление',updates:'Обновления и MAX',about:'О приложении',help:'Помощь'};
-export function AccountPanel({colors:c,visible,themeLabel,themeContent,distributionContent,onNotices,onHome}:{colors:Colors;visible:boolean;themeLabel:string;themeContent:React.ReactNode;distributionContent:React.ReactNode;onNotices:()=>void;onHome:()=>void}){
+export function AccountPanel({colors:c,visible,themeLabel,themeContent,distributionContent,onNotices,onHome,onPageChange}:{colors:Colors;visible:boolean;themeLabel:string;themeContent:React.ReactNode;distributionContent:React.ReactNode;onNotices:()=>void;onHome:()=>void;onPageChange:()=>void}){
  const [mode,setMode]=useState<Mode>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[code,setCode]=useState(''),[show,setShow]=useState(false),[busy,setBusy]=useState(false),[loading,setLoading]=useState(!!supabase),[message,setMessage]=useState(''),[session,setSession]=useState<Session|null>(null),[profile,setProfile]=useState<Profile>(blank),[editing,setEditing]=useState(false),[profileReady,setProfileReady]=useState(false);
  const [page,setPage]=useState<Page>('root'),[avatar,setAvatar]=useState(false),[verified,setVerified]=useState(false);
  const recovery=useRef(false),lock=useRef(false);
@@ -32,8 +32,9 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
   return()=>{alive=false;subscription.unsubscribe();sub.remove();client.auth.stopAutoRefresh();};
  },[]);
  const uid=session?.user.id;
+ useEffect(()=>{if(visible)onPageChange();},[page,visible]);
  useEffect(()=>{setPage('root');setAvatar(false);setVerified(false);savedProfile.current=blank;},[uid]);
- useEffect(()=>{if(!supabase||!uid||!visible||page!=='root')return;let alive=true;supabase.from('kr_profiles').select('avatar,verified').eq('id',uid).maybeSingle().then(({data,error})=>{if(alive){setAvatar(!error&&!!data?.avatar);setVerified(!error&&!!data?.verified);}}).catch(()=>{if(alive){setAvatar(false);setVerified(false);}});return()=>{alive=false;};},[uid,visible,page]);
+ useEffect(()=>{if(!supabase||!uid||!visible||page!=='root')return;let alive=true;Promise.resolve(supabase.from('kr_profiles').select('avatar,verified').eq('id',uid).maybeSingle()).then(({data,error})=>{if(alive){setAvatar(!error&&!!data?.avatar);setVerified(!error&&!!data?.verified);}}).catch(()=>{if(alive){setAvatar(false);setVerified(false);}});return()=>{alive=false;};},[uid,visible,page]);
  const back=()=>{if(busy)return;setPage('root');setPassword('');setShow(false);setMessage('');if(page==='edit'){setProfile(savedProfile.current);setEditing(!savedProfile.current.username);}};
  useEffect(()=>{if(!visible||page==='root')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});return()=>sub.remove();},[visible,page,busy]);
  useEffect(()=>{setProfile(blank);setEditing(false);setProfileReady(false);if(!supabase||!uid)return;let alive=true;supabase.from('kr_profiles').select('display_name,username,bio').eq('id',uid).maybeSingle().then(({data,error})=>{if(!alive)return;if(error){setMessage(explain(error));return;}if(data){setProfile(data);savedProfile.current=data;}else setEditing(true);setProfileReady(true);});return()=>{alive=false;};},[uid]);
@@ -86,7 +87,7 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  <View style={{display:page==='notifications'&&profileReady&&!!savedProfile.current.username?'flex':'none'}}>{profileReady&&!!savedProfile.current.username&&<PushPreferences key={'push-'+uid} uid={uid} c={c}/>}</View>
  {busy&&<ActivityIndicator color={c.muted}/>} {!!message&&<Text accessibilityLiveRegion="polite" style={{color:c.text,lineHeight:20}}>{message}</Text>}
  </View>;
- return <View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}>
+ return <View style={{gap:16}}><View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}>
  {!session&&<View style={{alignItems:'center',gap:8,paddingVertical:6}}><Image source={logo} style={s.logo}/><Text style={{color:c.text,fontSize:17,fontWeight:'900'}}>КОНСТАНТИНОВСК.RU</Text><Text style={{color:c.muted,fontSize:12}}>Твоё личное пространство</Text></View>}
  {!supabase?<>{text('Гость')}{text('Аккаунты 1.0 подготовлены. Тестовый сервер ещё не настроен. Не вводите реальные персональные данные.',true)}</>:loading?<Skeleton c={c} rows={1}/>:<>
  <Text style={{fontSize:28,fontWeight:'900',color:c.text}}>{labels[mode]}</Text>
@@ -101,6 +102,6 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  {!session&&supabase&&button('Проверить подключение к серверу',()=>{void perform(async()=>setMessage(await checkAuthConnection()));})}
  {busy&&<ActivityIndicator color={c.muted}/>}
  {!!message&&<Text accessibilityLiveRegion="polite" style={{color:c.text,lineHeight:20}}>{message}</Text>}
- </View>;
+ </View>{!session&&!loading&&<>{themeContent}{distributionContent}</>}</View>;
 }
 const s=StyleSheet.create({card:{padding:16,borderWidth:1,borderRadius:24,gap:14},logo:{width:64,height:64,borderRadius:18},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16},button:{minHeight:46,borderWidth:1,borderRadius:14,alignItems:'center',justifyContent:'center',padding:10}});
