@@ -61,8 +61,37 @@ jobs:
         env:
           CI: '1'
           KONSTA_VERSION_CODE: ${{ github.run_number }}
+      - name: Кеш зависимостей Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle', 'android/settings.gradle') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - name: Компиляция Android APK
-        run: cd android && ./gradlew --no-daemon :app:assembleRelease
+        shell: bash
+        run: |
+          set -o pipefail
+          cd android
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          for attempt in 1 2 3; do
+            echo "Попытка сборки Gradle: $attempt/3"
+            if ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee "$log"; then
+              exit 0
+            else
+              status=${PIPESTATUS[0]}
+              if [ "$status" -eq 0 ]; then status=1; fi
+            fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eiq 'Received status code (429|500|502|503|504)|Too Many Requests|Connection (reset|timed out)|Read timed out|Connect timed out' "$log"; then
+              exit "$status"
+            fi
+            delay=$((attempt * 60))
+            echo "::warning::Временная ошибка загрузки зависимостей. Повтор через ${delay} секунд."
+            sleep "$delay"
+          done
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
