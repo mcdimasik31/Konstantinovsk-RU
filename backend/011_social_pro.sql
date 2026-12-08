@@ -41,7 +41,8 @@ begin
  if not public.kr_chat_message_access(item) or not public.kr_chat_access(destination) then raise exception 'Недоступно' using errcode='42501';end if;
  select body into content from public.kr_messages where id=item and kind='text' and not deleted;
  if content is null or char_length(btrim(content))=0 then raise exception 'Пересылка доступна только для текста';end if;
- return public.kr_chat_send(destination,left('Пересланное сообщение:'||E'\n'||content,4000),'text',null);
+ if char_length(content)>3976 then raise exception 'Текст слишком длинный для пересылки';end if;
+ return public.kr_chat_send(destination,'Пересланное сообщение:'||E'\n'||content,'text',null);
 end $$;
 create or replace function public.kr_chat_draft_get(cid_value uuid)
 returns text language sql stable security definer set search_path='' as $$
@@ -147,4 +148,58 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.kr_message_react(uuid,text),public.kr_chat_extras(uuid,uuid[]),public.kr_chat_pin(uuid,uuid),public.kr_chat_search(uuid,text),public.kr_chat_forward(uuid,uuid),public.kr_chat_draft_get(uuid),public.kr_chat_draft_set(uuid,text),public.kr_c_discussion_access(uuid),public.kr_c_comments_list(uuid,integer),public.kr_c_comment(uuid,text),public.kr_c_comment_hide(uuid),public.kr_c_stats(uuid),public.kr_post_gallery_prepare(uuid,integer),public.kr_post_gallery(uuid),public.kr_notice_dismiss(uuid,boolean),public.kr_notice_target(uuid) from public,anon,authenticated;
 grant execute on function public.kr_message_react(uuid,text),public.kr_chat_extras(uuid,uuid[]),public.kr_chat_pin(uuid,uuid),public.kr_chat_search(uuid,text),public.kr_chat_forward(uuid,uuid),public.kr_chat_draft_get(uuid),public.kr_chat_draft_set(uuid,text),public.kr_c_comments_list(uuid,integer),public.kr_c_comment(uuid,text),public.kr_c_comment_hide(uuid),public.kr_c_stats(uuid),public.kr_post_gallery_prepare(uuid,integer),public.kr_post_gallery(uuid),public.kr_notice_dismiss(uuid,boolean),public.kr_notice_target(uuid) to authenticated;
+
+create table if not exists public.kr_push_preferences(
+ user_id uuid primary key references public.kr_profiles on delete cascade,
+ messages boolean not null default true,comments boolean not null default true,reactions boolean not null default true,
+ quiet boolean not null default false,quiet_start integer not null default 22 check(quiet_start between 0 and 23),quiet_end integer not null default 8 check(quiet_end between 0 and 23),
+ check(quiet_start<>quiet_end)
+);
+alter table public.kr_push_preferences enable row level security;
+revoke all on public.kr_push_preferences from public,anon,authenticated;
+create or replace function public.kr_push_pref_get()
+returns jsonb language sql stable security definer set search_path='' as $$
+ select jsonb_build_object('messages',coalesce(p.messages,true),'comments',coalesce(p.comments,true),'reactions',coalesce(p.reactions,true),'quiet',coalesce(p.quiet,false),'quiet_start',coalesce(p.quiet_start,22),'quiet_end',coalesce(p.quiet_end,8)) from public.kr_profiles u left join public.kr_push_preferences p on p.user_id=u.id where u.id=public.kr_active_uid()
+$$;
+create or replace function public.kr_push_pref_set(messages_value boolean,comments_value boolean,reactions_value boolean,quiet_value boolean,start_hour integer,end_hour integer)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ if public.kr_active_uid() is null or messages_value is null or comments_value is null or reactions_value is null or quiet_value is null or start_hour is null or end_hour is null or start_hour not between 0 and 23 or end_hour not between 0 and 23 or start_hour=end_hour then raise exception 'Недопустимые настройки';end if;
+ insert into public.kr_push_preferences values(public.kr_active_uid(),messages_value,comments_value,reactions_value,quiet_value,start_hour,end_hour) on conflict(user_id) do update set messages=excluded.messages,comments=excluded.comments,reactions=excluded.reactions,quiet=excluded.quiet,quiet_start=excluded.quiet_start,quiet_end=excluded.quiet_end;
+end $$;
+create or replace function public.kr_push_permitted(who uuid,event_kind text,at_time timestamptz)
+returns boolean language sql stable security definer set search_path='' as $$
+ select coalesce((select (case event_kind when 'message' then p.messages when 'comment' then p.comments when 'reaction' then p.reactions else false end) and not (p.quiet and (case when p.quiet_start<p.quiet_end then h.hour_value>=p.quiet_start and h.hour_value<p.quiet_end else h.hour_value>=p.quiet_start or h.hour_value<p.quiet_end end)) from public.kr_push_preferences p cross join lateral (select extract(hour from at_time at time zone 'Europe/Moscow')::integer as hour_value) h where p.user_id=who),event_kind in('message','comment','reaction'))
+$$;
+revoke all on function public.kr_push_pref_get(),public.kr_push_pref_set(boolean,boolean,boolean,boolean,integer,integer),public.kr_push_permitted(uuid,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.kr_push_pref_get(),public.kr_push_pref_set(boolean,boolean,boolean,boolean,integer,integer) to authenticated;
+
+create or replace function public.kr_notice_emit(who uuid,other uuid,event_kind text,item uuid,source uuid)
+returns void language plpgsql security definer set search_path='' as $$
+declare nid uuid;
+begin
+ if not coalesce(public.kr_notice_allowed(who,other,event_kind,item,source),false) then return;end if;
+ insert into public.kr_notices(recipient,actor,kind,target_id,source_id) values(who,other,event_kind,item,source) on conflict do nothing returning id into nid;
+ if nid is null then return;end if;
+ insert into public.kr_notice_signal(user_id,version) values(who,1) on conflict(user_id) do update set version=kr_notice_signal.version+1;
+ -- Only devices explicitly enrolled before the event; no historical push flood.
+ insert into public.kr_push_queue(notice_id,device_id) select nid,d.id from public.kr_push_devices d where d.user_id=who and public.kr_push_permitted(who,event_kind,now()) and d.updated_at>now()-interval '30 days' order by d.id on conflict do nothing;
+end $$;
+create or replace function public.kr_push_claim()
+returns table(job_id uuid,lease_id uuid,device_token text)
+language plpgsql security definer set search_path='' as $$
+begin
+ delete from public.kr_push_queue where done and created_at<now()-interval '7 days';
+ delete from public.kr_push_devices where updated_at<now()-interval '30 days';
+ update public.kr_push_queue q set done=true where not q.done and (q.attempts>=5 or q.created_at<now()-interval '1 day');
+ update public.kr_push_queue q set done=true from public.kr_notices n where q.notice_id=n.id and not q.done and q.next_at<=now() and (n.read_at is not null or not public.kr_push_permitted(n.recipient,n.kind,now()));
+ return query with eligible as (
+ select q.id from public.kr_push_queue q join public.kr_notices n on n.id=q.notice_id join public.kr_push_devices d on d.id=q.device_id
+ where not q.done and q.next_at<=now() and q.attempts<5 and d.user_id=n.recipient and d.updated_at>now()-interval '30 days' and n.read_at is null
+ and public.kr_push_permitted(n.recipient,n.kind,now()) and public.kr_notice_allowed(n.recipient,n.actor,n.kind,n.target_id,n.source_id)
+ order by q.next_at,q.id limit 40 for update of q skip locked
+ ),claimed as (
+ update public.kr_push_queue q set attempts=q.attempts+1,next_at=now()+interval '3 minutes',lease=gen_random_uuid() from eligible e where q.id=e.id returning q.id,q.lease,q.device_id
+ ) select c.id,c.lease,d.token from claimed c join public.kr_push_devices d on d.id=c.device_id;
+end $$;
 commit;
