@@ -62,7 +62,9 @@
     "react-native-compressor": "1.19.2",
     "react-native-webrtc": "124.0.7",
     "@config-plugins/react-native-webrtc": "14.0.0",
-    "@notifee/react-native": "9.1.8"
+    "@notifee/react-native": "9.1.8",
+    "expo-local-authentication": "~55.0.15",
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
