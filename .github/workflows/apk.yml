@@ -51,9 +51,11 @@ jobs:
         run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - name: Проверка
         run: |
+          npm run check:expo-deps
           npx expo install --check
           npm test
           npm run typecheck
+          npm run export:android
       - name: Генерация Android
         run: npx expo prebuild --platform android --clean --no-install
         env:

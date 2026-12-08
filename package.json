@@ -11,7 +11,8 @@
     "android": "expo start --android",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "export:android": "expo export --platform android"
+    "export:android": "expo export --platform android",
+    "check:expo-deps": "node scripts/check-expo-deps.cjs"
   },
   "dependencies": {
     "expo": "~55.0.0",
@@ -27,10 +28,16 @@
     "base64-arraybuffer": "^1.0.2",
     "expo-video": "~55.0.21",
     "expo-file-system": "~55.0.26",
-    "expo-audio": "~55.0.18"
+    "expo-audio": "~55.0.18",
+    "expo-asset": "~55.0.20",
+    "expo-constants": "~55.0.17"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
     "typescript": "~5.9.2"
+  },
+  "overrides": {
+    "expo-asset": "$expo-asset",
+    "expo-constants": "$expo-constants"
   }
 }
