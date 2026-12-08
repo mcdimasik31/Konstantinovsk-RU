@@ -35,7 +35,12 @@ const paths={
  sun:'M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z',
  phone:'M7 2h10v20H7zM10 19h4',
  mic:'M9 3h6v11H9zM5 10v3a7 7 0 0 0 14 0v-3m-7 10v2m-4 0h8',
- pin:'M8 3h8l-1 7 4 4H5l4-4-1-7Zm4 11v8'
+ pin:'M8 3h8l-1 7 4 4H5l4-4-1-7Zm4 11v8',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',
+ ban:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM5 5l14 14',
+ info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 11v6M12 7h.01',
+ helpCircle:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3M12 18h.01',
+ logout:'M10 3H4v18h6M10 12h11m-4-4 4 4-4 4'
 } as const;
 export type IconName=keyof typeof paths;
 export function Icon({name,color,size=22}:{name:IconName;color:string;size?:number}){return <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}><Path d={paths[name]} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"/></Svg>;}
