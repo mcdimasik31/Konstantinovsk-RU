@@ -94,8 +94,8 @@ language sql stable security definer set search_path='' as $$
  (case when section='blocked' then exists(select 1 from public.kr_blocks x where x.blocker=auth.uid() and x.target=p.id)
  else not exists(select 1 from public.kr_blocks x where (x.blocker=auth.uid() and x.target=p.id) or (x.blocker=p.id and x.target=auth.uid())) and
  case section
- when 'search' then p.discoverable and p.visibility<>'private' and char_length(btrim(query)) between 2 and 70 and
- (strpos(lower(p.display_name),lower(btrim(query)))>0 or strpos(p.username,lower(ltrim(btrim(query),'@')))>0) and btrim(query)<>'@@'
+ when 'search' then p.discoverable and p.visibility<>'private' and char_length(btrim(query)) between 2 and 70 and char_length(ltrim(btrim(query),'@'))>=2 and
+ (strpos(lower(p.display_name),lower(btrim(query)))>0 or strpos(p.username,lower(ltrim(btrim(query),'@')))>0)
  when 'friends' then coalesce(f.accepted,false)
  when 'incoming' then f.requester=p.id and not f.accepted
  when 'outgoing' then f.requester=auth.uid() and not f.accepted
