@@ -3,6 +3,7 @@ import {ActivityIndicator,Alert,AppState,Image,Pressable,StyleSheet,Text,TextInp
 import type {Session} from '@supabase/supabase-js';
 import {supabase,checkAuthConnection} from './backend';
 import {explainAuth as explain} from './authErrors';
+import { PushPreferences,disableDevicePush } from './push';
 import { AdminPro } from './AdminPro';
 import { ProfilePro } from './ProfilePro';
 import {normalizeEmail,normalizeUsername,validEmail,validPassword,validCode,validProfile} from './accountValidation';
@@ -41,7 +42,7 @@ export function AccountPanel({colors:c}:{colors:Colors}){
   if(mode==='recover')switchMode('newPassword');else switchMode('login');
  });
  const save=()=>perform(async()=>{if(!supabase||!uid||!profileReady||!validProfile(profile.display_name,profile.username,profile.bio))return;const next={display_name:profile.display_name.trim(),username:normalizeUsername(profile.username),bio:profile.bio.trim()};const {error}=await supabase.from('kr_profiles').upsert({id:uid,...next});if(error)throw error;setProfile(next);setEditing(false);setMessage('Профиль сохранён.');});
- const logout=()=>Alert.alert('Выход','Выйти из аккаунта на этом устройстве?',[{text:'Отмена',style:'cancel'},{text:'Выйти',onPress:()=>{void perform(async()=>{if(!supabase)return;const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;recovery.current=false;setSession(null);switchMode('login');});}}]);
+ const logout=()=>Alert.alert('Выход','Выйти из аккаунта на этом устройстве?',[{text:'Отмена',style:'cancel'},{text:'Выйти',onPress:()=>{void perform(async()=>{if(!supabase)return;await disableDevicePush().catch(()=>{});const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;recovery.current=false;setSession(null);switchMode('login');});}}]);
  const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:21}}>{v}</Text>;
  const button=(label:string,action:()=>void,primary=false,disabled=false)=><ProButton c={c} label={label} onPress={action} primary={primary} disabled={busy||disabled}/>;
  const input=(label:string,value:string,change:(v:string)=>void,options:React.ComponentProps<typeof TextInput>={})=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={change} editable={!busy} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle}]} {...options}/>;
@@ -55,6 +56,7 @@ export function AccountPanel({colors:c}:{colors:Colors}){
  {text(session.user.email||'',true)}
  {!profileReady?text('Загрузка профиля… При ошибке откройте раздел заново.',true):editing?<>{input('Имя или псевдоним',profile.display_name,v=>setProfile(p=>({...p,display_name:v})),{maxLength:70})}{input('Имя пользователя (латиница)',profile.username,v=>setProfile(p=>({...p,username:v})),{autoCapitalize:'none',autoCorrect:false,maxLength:24})}{input('О себе',profile.bio,v=>setProfile(p=>({...p,bio:v})),{multiline:true,maxLength:300})}{button('Сохранить профиль',save,true,!validProfile(profile.display_name,profile.username,profile.bio))}</>:<>{text('@'+profile.username,true)}{text(profile.bio||'Расскажите о себе.',true)}{button('Редактировать профиль',()=>setEditing(true))}</>}
  {profileReady&&!editing&&profile.username!==''&&uid&&<ProfilePro key={uid} uid={uid} colors={c}/>}
+ {uid&&profileReady&&!editing&&profile.username!==''&&<PushPreferences key={'push-'+uid} uid={uid} c={c}/>}
  {uid&&<AdminPro key={uid} uid={uid} colors={c}/>}
  {button('Выйти',logout)}
  </>:<>

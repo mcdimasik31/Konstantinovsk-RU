@@ -14,6 +14,7 @@ create table if not exists public.kr_announcement_reads(
 create table if not exists public.kr_notice_signal(user_id uuid primary key references public.kr_profiles on delete cascade,version bigint not null default 0);
 create table if not exists public.kr_public_signal(id integer primary key check(id=1),feed_version bigint not null default 0,announcement_version bigint not null default 0);
 insert into public.kr_public_signal(id) values(1) on conflict do nothing;
+alter table public.kr_public_signal replica identity full;
 create table if not exists public.kr_push_devices(
  id uuid primary key default gen_random_uuid(),user_id uuid not null references public.kr_profiles on delete cascade,token text not null unique check(char_length(token) between 20 and 4096),updated_at timestamptz not null default now()
 );
@@ -197,4 +198,20 @@ do $$ begin
  grant execute on function public.kr_push_claim(),public.kr_push_finish(uuid,uuid,text) to service_role;
  end if;
 end $$;
+-- Distribution is configured only by the database owner. Empty by default in alpha.
+create table if not exists public.kr_distribution(
+ id integer primary key check(id=1),version text check(version ~ '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$'),
+ download_url text check(char_length(download_url)<=500),channel_url text check(char_length(channel_url)<=500),
+ check((version is null)=(download_url is null))
+);
+insert into public.kr_distribution(id) values(1) on conflict do nothing;
+alter table public.kr_distribution enable row level security;
+revoke all on public.kr_distribution from public,anon,authenticated;
+create or replace function public.kr_distribution_info()
+returns jsonb language sql stable security definer set search_path='' as $$
+ select jsonb_build_object('version',version,'download_url',download_url,'channel_url',channel_url) from public.kr_distribution where id=1
+$$;
+revoke all on function public.kr_distribution_info() from public,anon,authenticated;
+grant execute on function public.kr_distribution_info() to anon,authenticated;
+
 commit;

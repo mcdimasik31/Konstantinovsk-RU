@@ -47,6 +47,27 @@ jobs:
               sys.exit('::error::Проверьте EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: нужен публичный ключ sb_publishable_.')
           print('Настройки тестового Supabase присутствуют; формат URL и публичного ключа проверен.')
           PY
+      - name: Подготовка необязательной конфигурации Firebase
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          python3 - <<'PY'
+          import os,json,pathlib
+          raw=os.environ.get('GOOGLE_SERVICES_JSON','').strip()
+          if not raw:
+              print('Firebase не настроен: только уведомления внутри приложения.')
+              pathlib.Path(os.environ['GITHUB_ENV']).open('a').write('EXPO_PUBLIC_FCM_ENABLED=0\n')
+          else:
+              try:
+                  cfg=json.loads(raw)
+                  assert 'private_key' not in cfg
+                  assert any(c.get('client_info',{}).get('android_client_info',{}).get('package_name')=='ru.konstantinovsk.social' for c in cfg.get('client',[]))
+              except Exception:
+                  raise SystemExit('Нужен google-services.json для ru.konstantinovsk.social, не ключ сервисного аккаунта.')
+              pathlib.Path('google-services.json').write_text(raw)
+              pathlib.Path(os.environ['GITHUB_ENV']).open('a').write('EXPO_PUBLIC_FCM_ENABLED=1\n')
+              print('Конфигурация Firebase Android подготовлена.')
+          PY
       - name: Установка зависимостей
         run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - name: Проверка

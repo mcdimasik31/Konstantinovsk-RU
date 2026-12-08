@@ -2,7 +2,7 @@
   "expo": {
     "name": "КОНСТАНТИНОВСК.RU",
     "slug": "konstantinovsk-ru",
-    "version": "0.9.0",
+    "version": "0.9.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -34,6 +34,13 @@
           "microphonePermission": "Разрешите записывать голосовые сообщения.",
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "city",
+          "color": "#FFFFFF"
         }
       ]
     ]

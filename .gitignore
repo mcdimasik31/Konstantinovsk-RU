@@ -16,3 +16,6 @@ credentials.json
 *SIGNING_JSON*
 *signing-PRIVATE*
 output/
+
+google-services.json
+*service-account*.json
