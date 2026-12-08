@@ -2,7 +2,7 @@
   "expo": {
     "name": "КОНСТАНТИНОВСК.RU",
     "slug": "konstantinovsk-ru",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -26,6 +26,14 @@
           "photosPermission": "Разрешите выбрать фото профиля.",
           "cameraPermission": false,
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Разрешите записывать голосовые сообщения.",
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
         }
       ]
     ]

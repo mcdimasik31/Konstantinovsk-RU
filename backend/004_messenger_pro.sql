@@ -165,6 +165,8 @@ begin
  if reply is not null and (not public.kr_chat_message_access(reply) or not exists(select 1 from public.kr_messages where id=reply and chat_id=cid)) then raise exception 'Ответ недоступен';end if;
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(me::text||':message',0));
  if (select count(*) from public.kr_messages where sender=me and created_at>now()-interval '1 minute')>=60 then raise exception 'Слишком много сообщений';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(cid::text,0));
+ if not public.kr_chat_access(cid) then raise exception 'Чат недоступен';end if;
  insert into public.kr_messages(chat_id,sender,body,kind,reply_to,sent_at) values(cid,me,btrim(content),media_kind,reply,case when media_kind='text' then clock_timestamp() else null end) returning id into mid;
  if media_kind='text' then perform public.kr_chat_notify(cid);end if;
  return mid;
@@ -175,9 +177,11 @@ declare x public.kr_messages%rowtype;
 begin
  select * into x from public.kr_messages where id=mid and sender=auth.uid() and not deleted for update;
  if not found or not public.kr_chat_access(x.chat_id) then raise exception 'Сообщение недоступно';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(x.chat_id::text,0));
+ if not public.kr_chat_access(x.chat_id) then raise exception 'Сообщение недоступно';end if;
  if exists(select 1 from public.kr_chats where id=x.chat_id and kind='direct' and not public.kr_chat_friends(direct_lo,direct_hi)) then raise exception 'Отправка доступна только друзьям';end if;
  if x.kind<>'text' and not exists(select 1 from storage.objects where bucket_id='kr-chat-media' and name=public.kr_chat_media_key(x.sender,x.id,x.kind)) then raise exception 'Файл не загружен';end if;
- update public.kr_messages set sent_at=coalesce(sent_at,clock_timestamp()) where id=mid;perform public.kr_chat_notify(x.chat_id);
+ update public.kr_messages set sent_at=clock_timestamp(),seq=default where id=mid and sent_at is null;perform public.kr_chat_notify(x.chat_id);
 end $$;
 create or replace function public.kr_chat_edit(mid uuid,content text)
 returns void language plpgsql security definer set search_path='' as $$
