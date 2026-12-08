@@ -121,8 +121,7 @@
         }
       ],
       "react-native-compressor",
-      "@config-plugins/react-native-webrtc",
-      "@notifee/react-native"
+      "@config-plugins/react-native-webrtc"
     ],
     "scheme": "konstantinovsk"
   }
