@@ -88,7 +88,7 @@ begin
  rank_value:=public.kr_admin_require(2);
  if reason_text is null or char_length(btrim(reason_text)) not between 5 and 500 then raise exception 'Укажите причину';end if;
  select author into who from public.kr_restore_queue where kind=kind_value and item=item_value for update;
- if not public.kr_staff_can_manage(rank_value,who) or not exists(select 1 from public.kr_profiles where id=who and visibility='members') then raise exception 'Недоступно' using errcode='42501';end if;
+ if exists(select 1 from public.kr_suspensions where user_id=who and (expires_at is null or expires_at>now())) or not public.kr_staff_can_manage(rank_value,who) or not exists(select 1 from public.kr_profiles where id=who and visibility='members') then raise exception 'Недоступно' using errcode='42501';end if;
  if kind_value='post' then update public.kr_posts set deleted=false where id=item_value and author=who and deleted and audience='members' and media='none' and original is null;
  elsif kind_value='community_post' then update public.kr_community_posts set deleted=false where id=item_value and author=who and deleted and exists(select 1 from public.kr_communities c where c.id=community_id and c.privacy='open' and not c.archived);
  else raise exception 'Недоступно';end if;
@@ -214,4 +214,11 @@ begin
 end $$;
 revoke all on function public.kr_activity_ping(),public.kr_control_analytics(integer),public.kr_spam_get(),public.kr_spam_set(integer,integer,integer,text),public.kr_spam_guard(),public.kr_restore_list(),public.kr_restore_item(text,uuid,text),public.kr_schedule_create(text,timestamptz,uuid),public.kr_schedule_list(uuid),public.kr_schedule_cancel(uuid),public.kr_schedule_run(),public.kr_my_sessions(),public.kr_my_export(text,integer),public.kr_deletion_request(boolean),public.kr_deletion_status(),public.kr_deletion_queue() from public,anon,authenticated;
 grant execute on function public.kr_activity_ping(),public.kr_control_analytics(integer),public.kr_spam_get(),public.kr_spam_set(integer,integer,integer,text),public.kr_restore_list(),public.kr_restore_item(text,uuid,text),public.kr_schedule_create(text,timestamptz,uuid),public.kr_schedule_list(uuid),public.kr_schedule_cancel(uuid),public.kr_my_sessions(),public.kr_my_export(text,integer),public.kr_deletion_request(boolean),public.kr_deletion_status(),public.kr_deletion_queue() to authenticated;
+create or replace function public.kr_post_delete(pid uuid)
+returns void language plpgsql security definer set search_path='' as $$
+begin
+ update public.kr_posts set deleted=true where id=pid and author=public.kr_active_uid();
+ if not found then raise exception 'Публикация недоступна';end if;
+ delete from public.kr_restore_queue where kind='post' and item=pid and author=public.kr_active_uid();
+end $$;
 commit;
