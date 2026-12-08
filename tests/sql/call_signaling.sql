@@ -3,16 +3,16 @@ begin;
 insert into auth.users(id) values ('00000000-0000-0000-0000-000000000841'),('00000000-0000-0000-0000-000000000842'),('00000000-0000-0000-0000-000000000843');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000841',true);
-insert into public.kr_profiles(id,display_name,username) values(auth.uid(),'Caller','caller841');
+insert into public.kr_profiles(id,display_name,username,discoverable) values(auth.uid(),'Caller','caller841',true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000842',true);
-insert into public.kr_profiles(id,display_name,username) values(auth.uid(),'Callee','callee842');
+insert into public.kr_profiles(id,display_name,username,discoverable) values(auth.uid(),'Callee','callee842',true);
 select public.kr_social_action('00000000-0000-0000-0000-000000000841','request_friend');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000841',true);
 select public.kr_social_action('00000000-0000-0000-0000-000000000842','accept_friend');
 select public.kr_chat_open('00000000-0000-0000-0000-000000000842') as cid \gset
 select set_config('test.call',public.kr_call_start(:'cid'::uuid,'00000000-0000-0000-0000-000000000842','audio','{"type":"offer","sdp":"test"}')::text,true);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000843',true);
-insert into public.kr_profiles(id,display_name,username) values(auth.uid(),'Outsider','outsider843');
+insert into public.kr_profiles(id,display_name,username,discoverable) values(auth.uid(),'Outsider','outsider843',true);
 do $$ begin
  if exists(select 1 from public.kr_call_list()) then raise exception 'signaling leaked';end if;
  begin perform public.kr_call_answer(current_setting('test.call')::uuid,'{"type":"answer","sdp":"test"}');raise exception 'foreign answer';exception when raise_exception then if sqlerrm<>'Звонок недоступен' then raise;end if;end;
