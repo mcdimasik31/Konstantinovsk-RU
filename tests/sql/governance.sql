@@ -21,6 +21,9 @@ select public.kr_post_action(:'post'::uuid,'comment','Member comment');
 select public.kr_c_create('Community','unique94','Test community','group','open') as cid \gset
 select set_config('test.cid',:'cid',true);
 select public.kr_entity_request('community',:'cid'::uuid,'Test community request');
+select public.kr_c_create('Second community','second94','Test second community','channel','open') as cid2 \gset
+select set_config('test.cid2',:'cid2',true);
+select public.kr_entity_request('community',:'cid2'::uuid,'Test second request');
 select public.kr_share_create('community',:'cid'::uuid) as link \gset
 select set_config('test.link',:'link',true);
 select public.kr_city_chat_join() as city \gset
@@ -32,6 +35,7 @@ do $test$ begin
 end $test$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000093',true);
 select public.kr_entity_review('community',:'cid'::uuid,'approved','');
+select public.kr_entity_review('community',:'cid2'::uuid,'rejected','Недостаточно сведений');
 select public.kr_city_chat_join();
 do $test$ begin
  if not exists(select 1 from public.kr_badges('community',array[current_setting('test.cid')::uuid]) where badge='green') then raise exception 'green badge missing';end if;
@@ -39,8 +43,12 @@ do $test$ begin
  if public.kr_share_resolve(current_setting('test.link')::uuid)->>'title'<>'Community' then raise exception 'link failed';end if;
 end $test$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000092',true);
+select public.kr_admin_public_edit('post',:'post'::uuid,'','Edited by administration','Test correction');
 select public.kr_admin_user_action('00000000-0000-0000-0000-000000000094','admin','Test admin appointment',null);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000094',true);
+do $test$ begin
+ if public.kr_entity_status('community',current_setting('test.cid2')::uuid)->>'reason'<>'Недостаточно сведений' then raise exception 'rejection reason missing';end if;
+end $test$;
 select public.kr_admin_user_action('00000000-0000-0000-0000-000000000092','moderator','Test peer demotion',null);
 do $test$ begin
  begin perform public.kr_admin_user_action('00000000-0000-0000-0000-000000000091','member','Test owner protection',null);raise exception 'super admin demoted';exception when insufficient_privilege then null;end;

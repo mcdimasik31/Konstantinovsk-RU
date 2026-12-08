@@ -149,7 +149,7 @@ returns table(id uuid,badge text) language sql stable security definer set searc
  select distinct i.id,case when entity_kind='profile' then case public.kr_admin_rank(i.id) when 3 then 'blue' when 2 then 'blue' when 1 then 'yellow' else null end else 'green' end
  from unnest(coalesce(items,'{}'::uuid[])) i(id)
  where public.kr_active_uid() is not null and cardinality(items)<=100 and
- case entity_kind when 'profile' then public.kr_admin_rank(i.id)>0 and exists(select 1 from public.kr_profiles p where p.id=i.id and (public.kr_can_view(p.id) or (p.discoverable and not public.kr_chat_blocked(public.kr_active_uid(),p.id)) or exists(select 1 from public.kr_messages m where m.sender=p.id and public.kr_chat_message_access(m.id)) or exists(select 1 from public.kr_posts p2 where p2.author=p.id and public.kr_post_visible(p2.id))))
+ case entity_kind when 'profile' then public.kr_admin_rank(i.id)>0 and exists(select 1 from public.kr_profiles p where p.id=i.id and (public.kr_can_view(p.id) or (p.discoverable and not public.kr_chat_blocked(public.kr_active_uid(),p.id)) or exists(select 1 from public.kr_messages m where m.sender=p.id and public.kr_chat_message_access(m.id)) or exists(select 1 from public.kr_posts p2 where p2.author=p.id and public.kr_post_visible(p2.id)) or exists(select 1 from public.kr_community_posts cp where cp.author=p.id and not cp.deleted and not cp.as_community and public.kr_c_read(cp.community_id)) or exists(select 1 from public.kr_city_entries ce where ce.author=p.id and public.kr_city_visible(ce.id))))
  when 'community' then public.kr_c_visible(i.id) and public.kr_entity_verified(entity_kind,i.id)
  when 'city' then public.kr_city_visible(i.id) and public.kr_entity_verified(entity_kind,i.id)
  else false end
@@ -291,4 +291,117 @@ begin
 end $$;
 revoke all on function public.kr_handle_available(text),public.kr_entity_owner(text,uuid),public.kr_entity_verified(text,uuid),public.kr_entity_status(text,uuid),public.kr_entity_request(text,uuid,text),public.kr_entity_queue(integer),public.kr_entity_review(text,uuid,text,text),public.kr_badges(text,uuid[]),public.kr_share_preview(text,uuid),public.kr_share_create(text,uuid),public.kr_share_resolve(uuid),public.kr_is_city_chat(uuid),public.kr_city_chat_join(),public.kr_city_chat_moderate(uuid,text) from public,anon,authenticated;
 grant execute on function public.kr_handle_available(text),public.kr_entity_status(text,uuid),public.kr_entity_request(text,uuid,text),public.kr_entity_queue(integer),public.kr_entity_review(text,uuid,text,text),public.kr_badges(text,uuid[]),public.kr_share_create(text,uuid),public.kr_share_resolve(uuid),public.kr_city_chat_join(),public.kr_city_chat_moderate(uuid,text) to authenticated;
+
+-- Admins can moderate public content from peers, but the system owner is protected.
+create or replace function public.kr_admin_public_target(content_kind text,item_id uuid)
+returns uuid language sql stable security definer set search_path='' as $$
+ select case content_kind
+ when 'post' then (select p.author from public.kr_posts p join public.kr_profiles a on a.id=p.author where p.id=item_id and not p.deleted and p.published_at is not null and p.audience='members' and a.visibility='members' and p.original is null)
+ when 'city' then (select e.author from public.kr_city_entries e join public.kr_profiles a on a.id=e.author where e.id=item_id and e.state='active' and a.visibility='members')
+ when 'community' then (select owner from public.kr_communities where id=item_id and not archived)
+ when 'community_post' then (select p.author from public.kr_community_posts p join public.kr_communities c on c.id=p.community_id where p.id=item_id and not p.deleted and not c.archived and c.privacy='open')
+ when 'comment' then (select x.author from public.kr_comments x join public.kr_posts p on p.id=x.post_id join public.kr_profiles a on a.id=p.author where x.id=item_id and not p.deleted and p.published_at is not null and p.audience='members' and a.visibility='members' and p.original is null)
+ else null end
+$$;
+create or replace function public.kr_staff_can_manage(actor_rank integer,target uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select target is not null and (target=auth.uid() or public.kr_admin_rank(target)<actor_rank or (actor_rank=2 and public.kr_admin_rank(target)=2))
+$$;
+create or replace function public.kr_admin_public_detail(content_kind text,item_id uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare rank_value integer:=public.kr_admin_require(2); target uuid:=public.kr_admin_public_target(content_kind,item_id); result jsonb;
+begin
+ if not public.kr_staff_can_manage(rank_value,target) then raise exception 'Недостаточно прав' using errcode='42501';end if;
+ case content_kind
+ when 'post' then select jsonb_build_object('title','','body',body) into result from public.kr_posts where id=item_id;
+ when 'city' then select jsonb_build_object('title',title,'body',description) into result from public.kr_city_entries where id=item_id;
+ when 'community' then select jsonb_build_object('title',name,'body',description) into result from public.kr_communities where id=item_id;
+ when 'community_post' then select jsonb_build_object('title','','body',body) into result from public.kr_community_posts where id=item_id;
+ when 'comment' then select jsonb_build_object('title','','body',body) into result from public.kr_comments where id=item_id;
+ else raise exception 'Недоступно';
+ end case;
+ return result;
+end $$;
+create or replace function public.kr_admin_public_edit(content_kind text,item_id uuid,title_text text,body_text text,reason_text text)
+returns void language plpgsql security definer set search_path='' as $$
+declare rank_value integer; target uuid;
+begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('kr:admin:roles',0));
+ rank_value:=public.kr_admin_require(2); target:=public.kr_admin_public_target(content_kind,item_id);
+ if not public.kr_staff_can_manage(rank_value,target) then raise exception 'Недостаточно прав' using errcode='42501';end if;
+ if title_text is null or body_text is null or reason_text is null or char_length(btrim(reason_text)) not between 5 and 500 then raise exception 'Укажите причину';end if;
+ if content_kind='post' then
+  if char_length(body_text)>3000 then raise exception 'Текст слишком длинный';end if;
+  update public.kr_posts set body=btrim(body_text),edited_at=now() where id=item_id and not deleted and audience='members' and (btrim(body_text)<>'' or media<>'none' or cardinality(poll)>0);
+ elsif content_kind='city' then
+  if char_length(btrim(title_text)) not between 3 and 100 or char_length(btrim(body_text)) not between 3 and 3000 then raise exception 'Неверные поля';end if;
+  update public.kr_city_entries set title=btrim(title_text),description=btrim(body_text),updated_at=now() where id=item_id and state='active';
+ elsif content_kind='community' then
+  if char_length(btrim(title_text)) not between 2 and 70 or char_length(body_text)>500 then raise exception 'Неверные поля';end if;
+  update public.kr_communities set name=btrim(title_text),description=btrim(body_text) where id=item_id and not archived;
+ elsif content_kind='community_post' then
+  if char_length(btrim(body_text)) not between 1 and 3000 then raise exception 'Неверный текст';end if;
+  update public.kr_community_posts set body=btrim(body_text),edited_at=now() where id=item_id and not deleted and exists(select 1 from public.kr_communities c where c.id=community_id and c.privacy='open' and not c.archived);
+ elsif content_kind='comment' then
+  -- Delete rather than rewriting a resident's comment under their name.
+  raise exception 'Комментарии можно скрывать, но не изменять';
+ else raise exception 'Недоступно';end if;
+ if not found then raise exception 'Запись недоступна';end if;
+ perform public.kr_admin_log('edit_'||content_kind,item_id::text,btrim(reason_text));
+end $$;
+create or replace function public.kr_admin_hide(content_kind text,item_id uuid,reason_text text)
+returns void language plpgsql security definer set search_path='' as $$
+declare actor_rank integer; owner_id uuid;
+begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('kr:admin:roles',0));
+ actor_rank:=public.kr_admin_require(1);
+ if reason_text is null or char_length(btrim(reason_text)) not between 5 and 500 then raise exception 'Укажите причину';end if;
+ owner_id:=public.kr_admin_public_target(content_kind,item_id);
+ if not public.kr_staff_can_manage(actor_rank,owner_id) then raise exception 'Недостаточно прав' using errcode='42501';end if;
+ case content_kind
+ when 'post' then update public.kr_posts set deleted=true where id=item_id and audience='members' and not deleted;
+ when 'city' then update public.kr_city_entries set state='removed',updated_at=now() where id=item_id and state='active';
+ when 'community' then update public.kr_communities set archived=true where id=item_id and not archived;
+ when 'community_post' then update public.kr_community_posts set deleted=true where id=item_id and not deleted and exists(select 1 from public.kr_communities c where c.id=community_id and c.privacy='open' and not c.archived);
+ when 'comment' then delete from public.kr_comments where id=item_id;
+ else raise exception 'Запись недоступна';end case;
+ if not found then raise exception 'Запись недоступна';end if;
+ perform public.kr_admin_log('hide_'||content_kind,item_id::text,btrim(reason_text));
+end $$;
+create or replace function public.kr_admin_content(content_kind text,query text default '',page_offset integer default 0)
+returns table(id uuid,author_id uuid,headline text,created_at timestamptz)
+language plpgsql stable security definer set search_path='' as $$
+begin
+ perform public.kr_admin_require(1);
+ return query select q.id,q.author_id,q.headline,q.created_at from (
+ select p.id,p.author as author_id,left(p.body,500) as headline,p.created_at from public.kr_posts p join public.kr_profiles a on a.id=p.author where content_kind='post' and not p.deleted and p.published_at is not null and p.audience='members' and a.visibility='members' and p.original is null
+ union all select e.id,e.author,left(e.title||': '||e.description,500),e.created_at from public.kr_city_entries e join public.kr_profiles a on a.id=e.author where content_kind='city' and e.state='active' and a.visibility='members'
+ union all select c.id,c.owner,c.name||': '||c.description,c.created_at from public.kr_communities c where content_kind='community' and not c.archived
+ union all select p.id,p.author,left(c.name||': '||p.body,500),p.created_at from public.kr_community_posts p join public.kr_communities c on c.id=p.community_id where content_kind='community_post' and not p.deleted and c.privacy='open' and not c.archived
+ union all select x.id,x.author,left(x.body,500),x.created_at from public.kr_comments x join public.kr_posts p on p.id=x.post_id join public.kr_profiles a on a.id=p.author where content_kind='comment' and not p.deleted and p.published_at is not null and p.audience='members' and a.visibility='members' and p.original is null
+ ) q where char_length(coalesce(query,''))<=100 and (coalesce(btrim(query),'')='' or strpos(lower(q.headline),lower(btrim(query)))>0)
+ order by q.created_at desc,q.id limit 30 offset greatest(0,least(coalesce(page_offset,0),3000));
+end $$;
+create or replace function public.kr_admin_resolve(report_kind text,item_id uuid,reporter_id uuid,outcome_text text,reason_text text)
+returns void language plpgsql security definer set search_path='' as $$
+declare actor_rank integer; owner_id uuid;
+begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('kr:admin:roles',0));
+ actor_rank:=public.kr_admin_require(1);
+ if outcome_text is null or outcome_text not in('hide','dismiss') or reason_text is null or char_length(btrim(reason_text)) not between 5 and 500 then raise exception 'Укажите решение и причину';end if;
+ if report_kind='post' then select p.author into owner_id from public.kr_posts p join public.kr_post_reports r on r.post_id=p.id where p.id=item_id and r.reporter=reporter_id;
+ elsif report_kind='city' then select e.author into owner_id from public.kr_city_entries e join public.kr_city_reports r on r.entry_id=e.id where e.id=item_id and r.reporter=reporter_id;
+ else raise exception 'Жалоба недоступна';end if;
+ if not public.kr_staff_can_manage(actor_rank,owner_id) or owner_id=auth.uid() then raise exception 'Недостаточно прав' using errcode='42501';end if;
+ insert into public.kr_admin_resolved(kind,target_id,reporter,outcome) values(report_kind,item_id,reporter_id,outcome_text) on conflict do nothing;
+ if not found then raise exception 'Жалоба уже рассмотрена';end if;
+ if outcome_text='hide' then
+ if report_kind='post' then update public.kr_posts set deleted=true where id=item_id;
+ else update public.kr_city_entries set state='removed',updated_at=now() where id=item_id;end if;
+ end if;
+ perform public.kr_admin_log('report_'||outcome_text,report_kind||':'||item_id::text,btrim(reason_text));
+end $$;
+
+revoke all on function public.kr_admin_public_target(text,uuid),public.kr_staff_can_manage(integer,uuid),public.kr_admin_public_detail(text,uuid),public.kr_admin_public_edit(text,uuid,text,text,text) from public,anon,authenticated;
+grant execute on function public.kr_admin_public_detail(text,uuid),public.kr_admin_public_edit(text,uuid,text,text,text) to authenticated;
 commit;

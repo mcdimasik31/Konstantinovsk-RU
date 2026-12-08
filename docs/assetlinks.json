@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ru.konstantinovsk.social",
+      "sha256_cert_fingerprints": [
+        "E5:D0:10:63:B6:7A:8A:82:A6:B1:DB:EE:B6:D2:CA:02:5E:19:C0:E3:17:76:49:92:58:56:3E:05:37:BC:02:C7"
+      ]
+    }
+  }
+]
