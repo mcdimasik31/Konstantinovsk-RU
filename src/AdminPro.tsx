@@ -15,8 +15,9 @@ type Pending={label:string;args:Record<string,unknown>;rpc:string};
 type Tab='stats'|'users'|'reports'|'content'|'verify'|'history'|'announcements';
 function Button({c,label,onPress,primary=false,disabled=false}:{c:Colors;label:string;onPress:()=>void;primary?:boolean;disabled?:boolean}){return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[s.button,{borderColor:c.line,backgroundColor:primary?c.accent:c.card,opacity:disabled?.5:1}]}><Text style={{color:primary?c.inverse:c.text,fontWeight:'700',textAlign:'center'}}>{label}</Text></Pressable>;}
 export function SystemAnnouncements({colors:c}:{colors:Colors}){
- const [rows,setRows]=useState<Announcement[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
- useEffect(()=>{let alive=true;const load=async()=>{if(!supabase){if(alive)setLoading(false);return;}try{const {data,error:e}=await supabase.rpc('kr_announcements');if(e)throw e;if(alive)setRows((data||[]) as Announcement[]);}catch{if(alive)setError('Системные объявления пока недоступны.');}finally{if(alive)setLoading(false);}};void load();const sub=supabase?.auth.onAuthStateChange(()=>{setRows([]);});return()=>{alive=false;sub?.data.subscription.unsubscribe();};},[]);
+ const [rows,setRows]=useState<Announcement[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[uid,setUid]=useState<string|null|undefined>(undefined);
+ useEffect(()=>{if(!supabase){setUid(null);return;}const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{setUid(session?.user.id||null);});return()=>subscription.unsubscribe();},[]);
+ useEffect(()=>{let alive=true;setRows([]);setError('');setLoading(true);if(!uid||!supabase){if(uid!==undefined)setLoading(false);return;}const client=supabase;const load=async()=>{try{const {data,error:e}=await client.rpc('kr_announcements');if(e)throw e;if(alive){setRows((data||[]) as Announcement[]);setError('');}}catch{if(alive){setRows([]);setError('Системные объявления пока недоступны.');}}finally{if(alive)setLoading(false);}};void load();const sub=AppState.addEventListener('change',state=>{if(state==='active')void load();});return()=>{alive=false;sub.remove();};},[uid]);
  return <View style={{gap:10,maxHeight:320}}>{loading?<ActivityIndicator color={c.text}/>:<ScrollView>{rows.map(a=><View key={a.id} style={[s.card,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'800'}}>{a.title}</Text><Text style={{color:c.text}}>{a.body}</Text><Text style={{color:c.muted,fontSize:12}}>{new Date(a.created_at).toLocaleString('ru-RU')}</Text></View>)}{!rows.length&&<Text style={{color:c.muted}}>{error||'Новых системных объявлений нет.'}</Text>}</ScrollView>}<Text style={{color:c.muted,fontSize:12}}>Push-уведомления пока не подключены.</Text></View>;
 }
 export function AdminPro({uid,colors:c}:{uid:string;colors:Colors}){
@@ -34,11 +35,11 @@ function Panel({uid,role,c,close}:{uid:string;role:Role;c:Colors;close:()=>void}
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const call=async(name:string,args:Record<string,unknown>={})=>{const {data,error:e}=await client.rpc(name,args);if(e)throw e;return data;};
  const run=async(fn:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();}catch(e){if(alive.current){const x=e as {code?:string};setError(x?.code==='42501'?'Недостаточно прав или аккаунт ограничен.':x?.code==='PGRST202'?'Установите миграцию 007_admin_pro.sql.':'Операция не выполнена. Проверьте соединение и актуальность данных.');}}finally{lock.current=false;if(alive.current)setBusy(false);}};
- async function load(next:Tab=tab,offset=0,nextKind=kind){setPage(offset);setMore(false);
+ async function load(next:Tab=tab,offset=0,nextKind=kind,q=query){setPage(offset);setMore(false);
  if(next==='stats'){setStats((await call('kr_admin_stats')||{}) as Record<string,number|string>);return;}
- if(next==='users'){const a=(await call('kr_admin_users',{query:query.trim(),page_offset:offset})||[]) as User[];setUsers(a);setMore(a.length===30);}
+ if(next==='users'){const a=(await call('kr_admin_users',{query:q.trim(),page_offset:offset})||[]) as User[];setUsers(a);setMore(a.length===30);}
  if(next==='reports'){const a=(await call('kr_admin_reports',{page_offset:offset})||[]) as Report[];setReports(a);setMore(a.length===40);}
- if(next==='content'){const a=(await call('kr_admin_content',{content_kind:nextKind,query:query.trim(),page_offset:offset})||[]) as Content[];setContent(a);setMore(a.length===30);}
+ if(next==='content'){const a=(await call('kr_admin_content',{content_kind:nextKind,query:q.trim(),page_offset:offset})||[]) as Content[];setContent(a);setMore(a.length===30);}
  if(next==='verify')setReviews((await call('kr_verification_queue')||[]) as Review[]);
  if(next==='history'){const a=(await call('kr_admin_history',{page_offset:offset})||[]) as History[];setHistory(a);setMore(a.length===40);}
  if(next==='announcements')setAnnouncements((await call('kr_announcements')||[]) as Announcement[]);
@@ -55,7 +56,7 @@ function Panel({uid,role,c,close}:{uid:string;role:Role;c:Colors;close:()=>void}
  const labels:Record<string,string>={profiles:'Профили',new_week:'Новые за 7 дней',posts:'Публикации',communities:'Сообщества',city:'Городские записи',suspended:'Ограниченные аккаунты',reports:'Нерассмотренные жалобы',server_time:'Время сервера'};
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12,paddingBottom:30}}>
  <View style={s.row}>{heading('Администрирование PRO')}{btn('Закрыть',close)}</View>{text(roleNames[role],true)}
- <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>{tabs.map(([v,label])=><View key={v}>{btn(label,()=>{setTab(v);setQuery('');setPending(null);void run(()=>load(v));},tab===v)}</View>)}</ScrollView>
+ <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:6}}>{tabs.map(([v,label])=><View key={v}>{btn(label,()=>{setTab(v);setQuery('');setPending(null);void run(()=>load(v,0,kind,''));},tab===v)}</View>)}</ScrollView>
  {busy&&<ActivityIndicator color={c.text}/>} {!!error&&text(error,true)}
  {pending?<View style={card}>{heading(pending.label)}{input('Причина действия (обязательно)',reason,setReason,500,true)}{btn('Подтвердить',()=>void run(async()=>{await call(pending.rpc,{...pending.args,reason_text:reason.trim()});setPending(null);await load();}),true,!validReason(reason))}{btn('Отмена',()=>setPending(null))}</View>:<>
  {btn('Обновить',()=>void run(()=>load()))}

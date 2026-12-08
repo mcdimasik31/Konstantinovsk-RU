@@ -714,8 +714,10 @@ begin
 end $$;
 create or replace function public.kr_admin_resolve(report_kind text,item_id uuid,reporter_id uuid,outcome_text text,reason_text text)
 returns void language plpgsql security definer set search_path='' as $$
-declare actor_rank integer:=public.kr_admin_require(1); owner_id uuid;
+declare actor_rank integer; owner_id uuid;
 begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('kr:admin:roles',0));
+ actor_rank:=public.kr_admin_require(1);
  if outcome_text is null or outcome_text not in('hide','dismiss') or reason_text is null or char_length(btrim(reason_text)) not between 5 and 500 then raise exception 'Укажите решение и причину';end if;
  if report_kind='post' then select p.author into owner_id from public.kr_posts p join public.kr_post_reports r on r.post_id=p.id where p.id=item_id and r.reporter=reporter_id;
  elsif report_kind='city' then select e.author into owner_id from public.kr_city_entries e join public.kr_city_reports r on r.entry_id=e.id where e.id=item_id and r.reporter=reporter_id;
@@ -743,8 +745,10 @@ begin
 end $$;
 create or replace function public.kr_admin_hide(content_kind text,item_id uuid,reason_text text)
 returns void language plpgsql security definer set search_path='' as $$
-declare actor_rank integer:=public.kr_admin_require(1); owner_id uuid;
+declare actor_rank integer; owner_id uuid;
 begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('kr:admin:roles',0));
+ actor_rank:=public.kr_admin_require(1);
  if reason_text is null or char_length(btrim(reason_text)) not between 5 and 500 then raise exception 'Укажите причину';end if;
  if content_kind='post' then select p.author into owner_id from public.kr_posts p join public.kr_profiles a on a.id=p.author where p.id=item_id and not p.deleted and p.published_at is not null and p.audience='members' and a.visibility='members' and p.original is null;
  elsif content_kind='city' then select e.author into owner_id from public.kr_city_entries e join public.kr_profiles a on a.id=e.author where e.id=item_id and e.state='active' and a.visibility='members';
@@ -799,14 +803,22 @@ begin
 end $$;
 create or replace function public.kr_review_verification(target_id uuid,approve boolean)
 returns void language plpgsql security definer set search_path='' as $$
-declare actor_rank integer:=public.kr_admin_require(2);
+declare actor_rank integer;
 begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('kr:admin:roles',0));
+ actor_rank:=public.kr_admin_require(2);
  if target_id is null or target_id=auth.uid() or approve is null or public.kr_admin_rank(target_id)>=actor_rank then raise exception 'Недостаточно прав' using errcode='42501';end if;
  update public.kr_verification set state=case when approve then 'approved' else 'rejected' end,reviewer=auth.uid(),updated_at=now() where user_id=target_id and state='pending';
  if not found then raise exception 'Заявка не найдена';end if;
  update public.kr_profiles set verified=approve where id=target_id;
  perform public.kr_admin_log(case when approve then 'verify' else 'reject_verification' end,target_id::text,'');
 end $$;
+create or replace function public.kr_verification_queue()
+returns table(id uuid,display_name text,username text,reason text) language sql stable security definer set search_path='' as $
+ select p.id,p.display_name,p.username,v.reason from public.kr_verification v join public.kr_profiles p on p.id=v.user_id
+ where v.state='pending' and p.id<>public.kr_active_uid() and public.kr_admin_rank(public.kr_active_uid())>=2 and public.kr_admin_rank(p.id)<public.kr_admin_rank(public.kr_active_uid())
+ order by v.updated_at limit 50
+$;
 revoke all on function public.kr_admin_rank(uuid),public.kr_admin_require(integer),public.kr_admin_log(text,text,text),public.kr_account_status(),public.kr_admin_users(text,integer),public.kr_admin_user_action(uuid,text,text,integer),public.kr_admin_reports(integer),public.kr_admin_resolve(text,uuid,uuid,text,text),public.kr_admin_content(text,text,integer),public.kr_admin_hide(text,uuid,text),public.kr_admin_stats(),public.kr_admin_history(integer),public.kr_admin_announce(text,text),public.kr_admin_retract(uuid),public.kr_announcements() from public,anon,authenticated;
 grant execute on function public.kr_account_status(),public.kr_admin_users(text,integer),public.kr_admin_user_action(uuid,text,text,integer),public.kr_admin_reports(integer),public.kr_admin_resolve(text,uuid,uuid,text,text),public.kr_admin_content(text,text,integer),public.kr_admin_hide(text,uuid,text),public.kr_admin_stats(),public.kr_admin_history(integer),public.kr_admin_announce(text,text),public.kr_admin_retract(uuid),public.kr_announcements() to authenticated;
 commit;
