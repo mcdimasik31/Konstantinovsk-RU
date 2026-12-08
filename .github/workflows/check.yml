@@ -17,6 +17,9 @@ jobs:
       - run: npm run check:expo-deps
       - run: npx expo install --check
       - run: npm test
+      - run: npm run test:ui
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm run typecheck
       - run: npm run export:android
 
