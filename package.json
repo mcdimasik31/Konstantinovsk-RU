@@ -69,7 +69,10 @@
     "expo-crypto": "~55.0.19",
     "expo-background-task": "~55.0.22",
     "expo-task-manager": "~55.0.20",
-    "@sentry/react-native": "~7.11.0"
+    "@sentry/react-native": "~7.11.0",
+    "expo-location": "~55.1.15",
+    "expo-calendar": "~55.0.19",
+    "react-native-maps": "1.27.2"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
