@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {navigationTabs,navGeometry,navPosition} from '../src/navigationLogic.ts';
-test('five actual sections',()=>assert.deepEqual(navigationTabs.map(v=>v.name),['Главная','Сервисы','Маркет','Чаты','Профиль']));
-test('capsule and touch targets fit standard phones',()=>{for(const width of [250,272,300,340,400,600]){const g=navGeometry(width);assert.ok(g.inactive>=44);assert.ok(Math.abs(g.active+4*g.inactive-width)<.00001);for(let i=0;i<5;i++)assert.ok(navPosition(width,i)+g.active<=width+.00001);}});
-test('narrow fallback has equal widths and icons only',()=>{assert.equal(navGeometry(250).compact,true);assert.equal(navGeometry(250).active,50);assert.equal(navGeometry(320).compact,false);});
+import {navigationTabs,navGeometry,navCenter,notchPath,selectedIndex} from '../src/navigationLogic.ts';
+test('five navigation actions, city includes market',()=>{assert.deepEqual(navigationTabs.map(v=>v.name),['Главная','Город','Создать','Чаты','Профиль']);assert.equal(selectedIndex('Маркет'),1);assert.equal(selectedIndex('Чаты'),3);});
+test('notch and circles fit phone widths',()=>{for(const w of [220,250,320,400,600]){const g=navGeometry(w);for(const i of [0,.5,1,2,3,4]){const x=navCenter(w,i);assert.ok(x-g.radius>=0&&x+g.radius<=w);assert.ok(!notchPath(w,i).includes('NaN'));}}});
