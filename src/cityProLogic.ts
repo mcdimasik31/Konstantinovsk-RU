@@ -14,5 +14,5 @@ export function mapEmbedUrl(lat:number,lon:number){const delta=.008;const bbox=[
 
 export function distanceKm(a:{latitude:number;longitude:number},b:{latitude:number;longitude:number}){const rad=Math.PI/180,dlat=(b.latitude-a.latitude)*rad,dlon=(b.longitude-a.longitude)*rad;const h=Math.sin(dlat/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(dlon/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.max(0,Math.min(1,h))));}
 
-export function escapeHtml(value:string){return value.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));}
+export function escapeHtml(value:string){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]||ch));}
 export function calendarHtml(month:string,rows:{title:string;event_date:string;address:string}[]){return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>body{font-family:sans-serif;color:#171717;padding:30px}h1{font-size:25px}article{border-bottom:1px solid #ddd;padding:12px 0;page-break-inside:avoid}p{color:#555}</style></head><body><h1>КОНСТАНТИНОВСК.RU — Афиша</h1><p>'+escapeHtml(month.slice(0,7))+' · Даты и программа могут измениться.</p>'+rows.map(r=>'<article><b>'+escapeHtml(r.title)+'</b><p>'+escapeHtml(r.event_date)+' · '+escapeHtml(r.address)+'</p></article>').join('')+'</body></html>';}
