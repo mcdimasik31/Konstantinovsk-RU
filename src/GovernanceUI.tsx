@@ -10,6 +10,7 @@ import {supabase} from './backend';
 import {ProButton} from './DesignUI';
 import {Sheet} from './ExperienceUI';
 import {badgeForRole,parseShare,shareUrl,validReviewReason} from './governanceLogic';
+import {QRScanner} from './SocialUI';
 import type {BadgeColor,ShareKind} from './governanceLogic';
 import type {Colors} from './designTheme';
 import type {Role} from './adminLogic';
@@ -61,9 +62,9 @@ export function ShareObject({c,kind,id,label='Поделиться',open:externa
 }
 type Preview={kind:ShareKind;id:string;title:string;subtitle:string;body:string;category?:string};
 export function ShareResolver({c,open,onClose,url,onNavigate}:{c:Colors;open:boolean;onClose:()=>void;url:string;onNavigate:(p:Preview)=>void}){
- const [value,setValue]=useState(url),[result,setResult]=useState<Preview|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [scanning,setScanning]=useState(false),[value,setValue]=useState(url),[result,setResult]=useState<Preview|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const load=async(raw:string)=>{const token=parseShare(raw);setResult(null);setError('');if(!token){setError('Вставьте ссылку КОНСТАНТИНОВСК.RU.');return;}if(!supabase){setError('Сервер не подключён.');return;}setBusy(true);try{const {data,error}=await supabase.rpc('kr_share_resolve',{link:token});if(error||!data)throw Error('access');setResult(data as Preview);}catch{setError('Объект недоступен. Проверьте ссылку и войдите в аккаунт.');}finally{setBusy(false);}};
- useEffect(()=>{if(open){setValue(url);setResult(null);setError('');if(url)void load(url);}},[open,url]);
- return <Sheet c={c} title="Открыть ссылку" open={open} onClose={onClose}><TextInput value={value} onChangeText={setValue} placeholder="https://konstantinovsk.ru/…" placeholderTextColor={c.muted} autoCapitalize="none" autoCorrect={false} style={[s.input,{color:c.text,borderColor:c.line}]}/><ProButton c={c} label="Открыть" primary disabled={busy} onPress={()=>void load(value)}/>{result&&<View style={[s.box,{backgroundColor:c.soft,borderColor:c.line}]}><Text style={{color:c.text,fontSize:20,fontWeight:'800'}}>{result.title}</Text><Text style={{color:c.muted}}>{result.subtitle}</Text><Text style={{color:c.text,lineHeight:22}}>{result.body}</Text>{result.kind!=='profile'&&<ProButton c={c} label="Перейти в раздел" onPress={()=>onNavigate(result)}/>}</View>}{!!error&&<Text style={{color:c.text}}>{error}</Text>}</Sheet>;
+ useEffect(()=>{setScanning(false);if(open){setValue(url);setResult(null);setError('');if(url)void load(url);}},[open,url]);
+ return <Sheet c={c} title="Открыть ссылку" open={open} onClose={onClose}>{open&&scanning&&<QRScanner c={c} onClose={()=>setScanning(false)} onScan={v=>{setScanning(false);setValue(v);void load(v);}}/>}<ProButton c={c} label="Сканировать QR-код" icon="image" onPress={()=>setScanning(true)}/><TextInput value={value} onChangeText={setValue} placeholder="https://konstantinovsk.ru/…" placeholderTextColor={c.muted} autoCapitalize="none" autoCorrect={false} style={[s.input,{color:c.text,borderColor:c.line}]}/><ProButton c={c} label="Открыть" primary disabled={busy} onPress={()=>void load(value)}/>{result&&<View style={[s.box,{backgroundColor:c.soft,borderColor:c.line}]}><Text style={{color:c.text,fontSize:20,fontWeight:'800'}}>{result.title}</Text><Text style={{color:c.muted}}>{result.subtitle}</Text><Text style={{color:c.text,lineHeight:22}}>{result.body}</Text>{result.kind!=='profile'&&<ProButton c={c} label="Перейти в раздел" onPress={()=>onNavigate(result)}/>}</View>}{!!error&&<Text style={{color:c.text}}>{error}</Text>}</Sheet>;
 }
 const s=StyleSheet.create({input:{borderWidth:1,borderRadius:14,padding:12,minHeight:48},box:{borderWidth:1,borderRadius:18,padding:13,gap:8}});

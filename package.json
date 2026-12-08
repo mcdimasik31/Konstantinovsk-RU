@@ -1,6 +1,6 @@
 {
   "name": "konstantinovsk-ru",
-  "version": "0.9.10",
+  "version": "0.9.11",
   "private": true,
   "main": "index.ts",
   "engines": {
@@ -37,7 +37,8 @@
     "@expo-google-fonts/montserrat": "0.4.2",
     "react-native-qrcode-svg": "6.3.57",
     "expo-sharing": "~55.0.25",
-    "react-native-webview": "13.16.0"
+    "react-native-webview": "13.16.0",
+    "expo-camera": "~55.0.23"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",

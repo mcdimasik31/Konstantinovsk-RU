@@ -2,7 +2,7 @@
   "expo": {
     "name": "КОНСТАНТИНОВСК.RU",
     "slug": "konstantinovsk-ru",
-    "version": "0.9.10",
+    "version": "0.9.11",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -165,6 +165,14 @@
               }
             ]
           }
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Разрешите сканировать QR-коды КОНСТАНТИНОВСК.RU.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
         }
       ]
     ],
