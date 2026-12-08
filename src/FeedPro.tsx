@@ -8,7 +8,7 @@ import {decode} from 'base64-arraybuffer';
 import {supabase} from './backend';
 import {isNetworkError} from './technicalLogic';
 import {FilterStrip} from './CategoryUI';
-import {ContextActions,PhotoViewer,tactile} from './ExperienceUI';
+import {ContextActions,CompactAction,PhotoViewer,tactile} from './ExperienceUI';
 import type {MenuAction} from './ExperienceUI';
 import {longText} from './experienceLogic';
 import {audienceLabels,parsePoll,validPoll,validPost,mediaKey,validComment,validMediaSize,maxMediaBytes,textParts} from './publicationLogic';
@@ -82,9 +82,8 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,onProfile
  {!!p.original_id&&<View style={[s.card,{borderColor:c.line}]}>{text('Репост · '+(p.original_author||''),true)}<Rich value={p.original_body||'Медиа или опрос в исходной записи'} c={c}/></View>}
  {p.media!=='none'&&<Attachment entry={p} c={c}/>}
  {!!p.poll.length&&<View style={{gap:6}}>{text('Опрос · '+p.votes.reduce((a,b)=>a+Number(b),0)+' голосов',true)}{p.poll.map((opt,i)=><View key={i}>{button((p.my_vote===i+1?'✓ ':'')+opt+' · '+(p.votes[i]||0),()=>act(p,'vote',String(i+1)),p.my_vote===i+1)}</View>)}</View>}
- <View style={s.row}>{text('Реакции: '+p.reactions,true)}{(['like','love','fire'] as const).map((k,i)=><View key={k}>{button(['👍','♥','🔥'][i],()=>{tactile();act(p,p.my_reaction===k?'unreact':'react',k);},p.my_reaction===k)}</View>)}</View>
- <View style={s.row}>{button('Комментарии '+p.comments,()=>openComments(p))}{button(p.saved?'Сохранено':'Сохранить',()=>act(p,p.saved?'unsave':'save'),p.saved)}</View>
- <ContextActions c={c} disabled={busy} items={[...(!p.original_id&&p.audience==='members'?[{label:'Репост',icon:'reply',onPress:()=>setDraft({...empty,original:p})} as MenuAction]:[]),...(p.author_id===uid?[{label:'Изменить',icon:'edit',onPress:()=>setDraft({...empty,body:p.body,audience:p.audience,editing:p})},{label:'Удалить',icon:'trash',danger:true,onPress:()=>remove(p)}] as MenuAction[]:[{label:'Жалоба',icon:'flag',onPress:()=>{setReport(p);setReason('');}}] as MenuAction[])]}/>
+ <View style={{flexDirection:'row',alignItems:'center',gap:2,flexWrap:'wrap'}}>{(['like','love','fire'] as const).map((k,i)=><CompactAction key={k} c={c} label={['Нравится','Люблю','Огонь'][i]} value={['👍','♥','🔥'][i]} disabled={busy} selected={p.my_reaction===k} onPress={()=>{tactile();act(p,p.my_reaction===k?'unreact':'react',k);}}/>)}{text(String(p.reactions),true)}</View>
+ <ContextActions c={c} disabled={busy} leading={<View style={{flexDirection:'row',alignItems:'center',gap:4,flexWrap:'wrap'}}><CompactAction c={c} icon="chat" label="Комментарии" value={String(p.comments)} disabled={busy} onPress={()=>openComments(p)}/><CompactAction c={c} icon="save" label={p.saved?'Убрать из сохранённых':'Сохранить'} selected={p.saved} disabled={busy} onPress={()=>act(p,p.saved?'unsave':'save')}/></View>} items={[...(!p.original_id&&p.audience==='members'?[{label:'Репост',icon:'reply',onPress:()=>setDraft({...empty,original:p})} as MenuAction]:[]),...(p.author_id===uid?[{label:'Изменить',icon:'edit',onPress:()=>setDraft({...empty,body:p.body,audience:p.audience,editing:p})},{label:'Удалить',icon:'trash',danger:true,onPress:()=>remove(p)}] as MenuAction[]:[{label:'Жалоба',icon:'flag',onPress:()=>{setReport(p);setReason('');}}] as MenuAction[])]}/>
  </View>)}
  {more&&button('Загрузить ещё',()=>void run(()=>load(section,query,offset+20)))}
  <Modal visible={!!draft} animationType="slide" onRequestClose={()=>{if(!busy)setDraft(null);}}><View style={[s.modal,{backgroundColor:c.bg}]}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:12}}>
