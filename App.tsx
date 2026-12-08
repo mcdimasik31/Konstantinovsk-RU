@@ -1,7 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Animated,BackHandler,Image,Linking,Modal,Pressable,RefreshControl,ScrollView,StatusBar,StyleSheet,useColorScheme,View} from 'react-native';
 import {Text} from './src/Typography';
-import NetInfo,{useNetInfo} from '@react-native-community/netinfo';
+import NetInfo from '@react-native-community/netinfo';
+import {useNetworkStore,useOffline} from './src/networkStore';
 import {QueryClient,QueryClientProvider,onlineManager} from '@tanstack/react-query';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {MotionPanel,MotionPress,ThemeSurface} from './src/MotionUI';
@@ -35,7 +36,7 @@ import {CityAlerts,CityMap,GlobalSearch} from './src/CityProUI';
 import {useActivityPing} from './src/ControlUI';
 import type {Colors,ThemePreference} from './src/designTheme';
 const queryClient=new QueryClient({defaultOptions:{queries:{staleTime:60000,gcTime:300000,retry:1}}});
-onlineManager.setEventListener(setOnline=>NetInfo.addEventListener(state=>setOnline(state.isConnected!==false&&state.isInternetReachable!==false)));
+onlineManager.setEventListener(setOnline=>NetInfo.addEventListener(state=>{const offline=state.isConnected===false||state.isInternetReachable===false;useNetworkStore.getState().setOffline(offline);setOnline(!offline);}));
 const logo=require('./assets/icon.png');
 const cityGroups=[{title:'Общение и город',keys:['communities','events','ideas']},{title:'Работа и покупки',keys:['market','jobs','business']},{title:'Помощь и справочник',keys:['places','help','lost']}] as const;
 const themeKey='konsta.theme.preference';
@@ -57,8 +58,7 @@ function CityShell({c,theme,themeLoaded,onTheme,accent,onAccent}:{c:Colors;theme
  const openChat=(id:string)=>{setChatTarget(id);setTab('Чаты');};
  const openLink=(url:string)=>{setGlobalSearch(false);setShareInput(url);setShareOpen(true);};
  useEffect(()=>{let alive=true;const handle=(url:string)=>{if(alive&&parseShare(url)){setShareInput(url);setShareOpen(true);}};void Linking.getInitialURL().then(url=>{if(url)handle(url);}).catch(()=>{});const sub=Linking.addEventListener('url',event=>handle(event.url));return()=>{alive=false;sub.remove();};},[]);
- const network=useNetInfo();
- const offline=network.isConnected===false||network.isInternetReachable===false;
+ const offline=useOffline();
  const center=useNoticeCenter(notice),distribution=useDistribution();
  const staff=useStaff(center.uid),[createOpen,setCreateOpen]=useState(false),[refreshing,setRefreshing]=useState(false),[refreshRequest,setRefreshRequest]=useState(0);
  useActivityPing(center.uid);
