@@ -114,4 +114,4 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  {!!message&&<Text accessibilityLiveRegion="polite" style={{color:c.text,lineHeight:20}}>{message}</Text>}
  </View>{!session&&!loading&&<>{themeContent}{distributionContent}</>}</View>;
 }
-const s=StyleSheet.create({card:{padding:16,borderWidth:1,borderRadius:24,gap:14},logo:{width:64,height:64,borderRadius:18},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16},button:{minHeight:46,borderWidth:1,borderRadius:14,alignItems:'center',justifyContent:'center',padding:10}});
+const s=StyleSheet.create({card:{padding:16,borderWidth:1,borderRadius:24,gap:14},logo:{width:64,height:64,borderRadius:24},input:{borderWidth:1,borderRadius:22,padding:14,fontSize:16},button:{minHeight:46,borderWidth:1,borderRadius:20,alignItems:'center',justifyContent:'center',padding:10}});

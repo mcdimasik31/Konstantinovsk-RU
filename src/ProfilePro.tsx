@@ -68,7 +68,7 @@ export function ProfilePro({uid,colors:c,area='appearance'}:{uid:string;colors:C
  <View style={s.row}><ProfileMedia id={uid} kind="avatar" enabled={extra.avatar} c={c} revision={revision}/><View style={{flex:1,gap:5}}>{extra.verified&&text('✓ Подтверждённый профиль')}{text(extra.status||'Статус не установлен',true)}</View></View>
  <View style={s.row}>{button('Аватар',()=>upload('avatar'))}{button('Обложка',()=>upload('cover'))}</View>
  {extra.avatar&&button('Удалить аватар',()=>remove('avatar'))}{extra.cover&&button('Удалить обложку',()=>remove('cover'))}
- <View style={{flexDirection:'row',gap:6}}>{[['Друзья',stats.friends],['Подписчики',stats.followers],['Подписки',stats.following]].map(([label,count])=><View key={label} style={{flex:1,backgroundColor:c.soft,borderRadius:16,padding:10,alignItems:'center',gap:4}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>{count}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{color:c.muted,fontSize:11}}>{label}</Text></View>)}</View>
+ <View style={{flexDirection:'row',gap:6}}>{[['Друзья',stats.friends],['Подписчики',stats.followers],['Подписки',stats.following]].map(([label,count])=><View key={label} style={{flex:1,backgroundColor:c.soft,borderRadius:22,padding:10,alignItems:'center',gap:4}}><Text style={{color:c.text,fontSize:23,fontWeight:'900'}}>{count}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{color:c.muted,fontSize:11}}>{label}</Text></View>)}</View>
  </>}
  {area==='privacy'&&<>
  {input('Личный статус',draft.status,v=>setDraft(p=>({...p,status:v})),100)}
@@ -99,4 +99,4 @@ export function ProfilePro({uid,colors:c,area='appearance'}:{uid:string;colors:C
  {!!error&&<Text accessibilityLiveRegion="polite" style={{color:c.text}}>{error}</Text>}
  </View>;
 }
-const s=StyleSheet.create({group:{gap:10},row:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:10},cover:{width:'100%',height:150,borderRadius:20},avatar:{width:72,height:72,borderRadius:24},button:{minHeight:44,borderRadius:12,borderWidth:1,paddingHorizontal:12,paddingVertical:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:16,padding:14,fontSize:16},person:{padding:12,borderWidth:1,borderRadius:14,gap:8}});
+const s=StyleSheet.create({group:{gap:10},row:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:10},cover:{width:'100%',height:150,borderRadius:24},avatar:{width:72,height:72,borderRadius:24},button:{minHeight:44,borderRadius:16,borderWidth:1,paddingHorizontal:12,paddingVertical:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:22,padding:14,fontSize:16},person:{padding:12,borderWidth:1,borderRadius:20,gap:8}});
