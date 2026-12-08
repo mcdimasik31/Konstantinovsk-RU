@@ -2,7 +2,7 @@
   "expo": {
     "name": "КОНСТАНТИНОВСК.RU",
     "slug": "konstantinovsk-ru",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -19,7 +19,15 @@
           "backgroundColor": "#090909"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Разрешите выбрать фото профиля.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }
