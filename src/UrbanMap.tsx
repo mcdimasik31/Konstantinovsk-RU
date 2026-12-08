@@ -1,11 +1,18 @@
 import React,{useMemo,useState} from 'react';
-import {View} from 'react-native';
+import {Platform,View} from 'react-native';
+import Constants from 'expo-constants';
+import MapView,{Marker,PROVIDER_GOOGLE} from 'react-native-maps';
 import {WebView} from 'react-native-webview';
 import {Text} from './Typography';
 import {ProButton} from './DesignUI';
 import type {Colors} from './designTheme';
 type Point={id:string;latitude:number;longitude:number};
-export function UrbanMap({c,points,onSelect}:{c:Colors;points:Point[];onSelect:(id:string)=>void}){
+export function UrbanMap(props:{c:Colors;points:Point[];onSelect:(id:string)=>void}){
+ const [native,setNative]=useState(false);
+ const available=Platform.OS==='android'&&Constants.expoConfig?.extra?.nativeMapsEnabled===true;
+ return <View style={{gap:8}}>{available&&<ProButton c={props.c} label={native?'Карта OpenStreetMap':'Нативная карта Google'} onPress={()=>setNative(v=>!v)}/>}{native&&available?<View style={{height:390,borderRadius:24,overflow:'hidden'}}><MapView provider={PROVIDER_GOOGLE} style={{flex:1}} initialRegion={{latitude:47.5811,longitude:41.0934,latitudeDelta:.035,longitudeDelta:.035}} showsUserLocation={false} toolbarEnabled={false}>{props.points.filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180).map(p=><Marker key={p.id} coordinate={{latitude:p.latitude,longitude:p.longitude}} onPress={()=>props.onSelect(p.id)}/>)}</MapView></View>:<WebUrbanMap {...props}/>}</View>;
+}
+function WebUrbanMap({c,points,onSelect}:{c:Colors;points:Point[];onSelect:(id:string)=>void}){
  const [failed,setFailed]=useState(false),[reload,setReload]=useState(0);
  const payload=JSON.stringify(points.filter(p=>/^[0-9a-f-]{36}$/i.test(p.id)&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)).map(p=>[p.id,p.longitude,p.latitude]));
  const html=useMemo(()=>({html:'<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src https://cdn.jsdelivr.net \'unsafe-inline\' blob:; style-src https://cdn.jsdelivr.net \'unsafe-inline\'; connect-src https://tiles.openfreemap.org; img-src https://tiles.openfreemap.org data: blob:; font-src https://tiles.openfreemap.org; worker-src blob:;"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css"><style>html,body,#map{height:100%;margin:0;background:#eee} .pin{background:#6548d6;width:24px;height:24px;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px #0005}</style></head><body><div id="map"></div><script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script><script>const emit=x=>window.ReactNativeWebView.postMessage(x);(async()=>{try{const r=await fetch("https://tiles.openfreemap.org/styles/positron");if(!r.ok)throw Error();const style=await r.json();style.layers=style.layers.filter(l=>l.type!=="symbol"||["transportation_name","place"].includes(l["source-layer"]));for(const l of style.layers){if(l.type==="symbol"){delete l.layout["icon-image"];if(l.layout["text-field"])l.layout["text-field"]=["coalesce",["get","name:ru"],["get","name"],["get","name:latin"],""];}}const m=new maplibregl.Map({container:"map",style,center:[41.0934,47.5811],zoom:13.6,minZoom:11,maxZoom:18,attributionControl:true});m.addControl(new maplibregl.NavigationControl({showCompass:false}));m.on("load",()=>{for(const p of '+payload+'){const b=document.createElement("button");b.className="pin";b.setAttribute("aria-label","Городское место");b.onclick=()=>emit(p[0]);new maplibregl.Marker({element:b}).setLngLat([p[1],p[2]]).addTo(m);}});m.on("error",()=>{});setTimeout(()=>{if(!m.loaded())emit("map-error");},25000);}catch(e){emit("map-error");}})();</script></body></html>'}),[payload]);
