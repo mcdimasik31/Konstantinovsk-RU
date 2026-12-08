@@ -6,6 +6,7 @@ import NetInfo from '@react-native-community/netinfo';
 import {useNetworkStore,useOffline} from './src/networkStore';
 import {QueryClient,QueryClientProvider,onlineManager} from '@tanstack/react-query';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
+import {KeyboardProvider} from 'react-native-keyboard-controller';
 import {MotionPanel,MotionPress,ThemeSurface} from './src/MotionUI';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
@@ -41,7 +42,7 @@ onlineManager.setEventListener(setOnline=>NetInfo.addEventListener(state=>{const
 const logo=require('./assets/icon.png');
 const cityGroups=[{title:'Общение и город',keys:['communities','events','ideas']},{title:'Работа и покупки',keys:['market','jobs','business']},{title:'Помощь и справочник',keys:['places','help','lost']}] as const;
 const themeKey='konsta.theme.preference';
-export default function App(){return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><QueryClientProvider client={queryClient}><CityApp/></QueryClientProvider></SafeAreaProvider></GestureHandlerRootView>;}
+export default function App(){return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><KeyboardProvider><QueryClientProvider client={queryClient}><CityApp/></QueryClientProvider></KeyboardProvider></SafeAreaProvider></GestureHandlerRootView>;}
 function CityApp(){
  const sys=useColorScheme(),[theme,setTheme]=useState<ThemePreference>('system'),[themeLoaded,setThemeLoaded]=useState(false),[accent,setAccent]=useState('');
  useEffect(()=>{let alive=true;void SecureStore.getItemAsync('konsta.accent').then(v=>{if(alive&&validAccent(v))setAccent(v);}).catch(()=>{});return()=>{alive=false;};},[]);
