@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Animated,BackHandler,Image,Linking,Modal,Pressable,ScrollView,StatusBar,StyleSheet,useColorScheme,View} from 'react-native';
+import {Animated,BackHandler,Image,Linking,Modal,Pressable,RefreshControl,ScrollView,StatusBar,StyleSheet,useColorScheme,View} from 'react-native';
 import {Text} from './src/Typography';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
@@ -49,10 +49,10 @@ function CityShell({c,theme,themeLoaded,onTheme}:{c:Colors;theme:ThemePreference
  const openLink=(url:string)=>{setGlobalSearch(false);setShareInput(url);setShareOpen(true);};
  useEffect(()=>{let alive=true;const handle=(url:string)=>{if(alive&&parseShare(url)){setShareInput(url);setShareOpen(true);}};void Linking.getInitialURL().then(url=>{if(url)handle(url);}).catch(()=>{});const sub=Linking.addEventListener('url',event=>handle(event.url));return()=>{alive=false;sub.remove();};},[]);
  const center=useNoticeCenter(notice),distribution=useDistribution();
- const staff=useStaff(center.uid),[createOpen,setCreateOpen]=useState(false);
+ const staff=useStaff(center.uid),[createOpen,setCreateOpen]=useState(false),[refreshing,setRefreshing]=useState(false),[refreshRequest,setRefreshRequest]=useState(0);
  useActivityPing(center.uid);
  usePushOpen(()=>setNotice(true));
- const go=(next:Tab)=>{setChatTarget(null);setCityMap(false);if(next==='Сервисы'){setCommunities(false);setCityService(null);}setTab(next);};
+ const go=(next:Tab)=>{setRefreshing(false);setChatTarget(null);setCityMap(false);if(next==='Сервисы'){setCommunities(false);setCityService(null);}setTab(next);};
  const openService=(key:CityCategory|'communities')=>{setCityMap(false);if(key==='market'){go('Маркет');return;}setCommunities(key==='communities');setCityService(key==='communities'?null:key);setTab('Сервисы');};
  useEffect(()=>{if(tab!=='Сервисы'||(!communities&&!cityService&&!cityMap))return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{setCommunities(false);setCityService(null);setCityMap(false);return true;});return()=>sub.remove();},[tab,communities,cityService,cityMap]);
  const title=(kicker:string,name:string,sub:string)=><View style={{gap:5,paddingVertical:5}}><Text style={[s.eyebrow,{color:c.muted}]}>{kicker}</Text><Text style={[s.heading,{color:c.text}]}>{name}</Text><Text style={[s.muted,{color:c.muted}]}>{sub}</Text></View>;
@@ -60,12 +60,12 @@ function CityShell({c,theme,themeLoaded,onTheme}:{c:Colors;theme:ThemePreference
  const iconButton=(icon:IconName,label:string,action:()=>void)=><Pressable accessibilityRole="button" accessibilityLabel={label} onPress={action} style={({pressed})=>[s.iconButton,{backgroundColor:c.soft,opacity:pressed?.7:1}]}><Icon name={icon} color={c.text}/></Pressable>;
  return <SafeAreaView style={{flex:1,backgroundColor:c.bg}}><StatusBar barStyle={c.dark?'light-content':'dark-content'} backgroundColor={c.bg}/>
  <View style={{flex:1}}><View style={[s.header,{borderColor:c.line,backgroundColor:c.bg}]}><Image source={logo} style={s.logo}/><View style={{flex:1}}><Text numberOfLines={1} style={{color:c.text,fontWeight:'800',fontSize:17}}>{tab==='Главная'?'КОНСТАНТИНОВСК.RU':tab==='Сервисы'?'Город':tab}</Text></View>{iconButton('search','Поиск',()=>setGlobalSearch(true))}<View>{iconButton('bell','Уведомления'+(center.count?' · '+center.count:''),()=>setNotice(true))}{center.count>0&&<View pointerEvents="none" style={{position:'absolute',right:-4,top:-4,minWidth:19,borderRadius:12,paddingHorizontal:4,paddingVertical:2,backgroundColor:c.accent,alignItems:'center'}}><Text style={{color:c.inverse,fontWeight:'800',fontSize:10}}>{badgeCount(center.count)}</Text></View>}</View></View>
- <ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+ <ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={s.content} refreshControl={tab==='Главная'&&center.uid?<RefreshControl refreshing={refreshing} tintColor={c.text} colors={[c.text]} progressBackgroundColor={c.card} onRefresh={()=>{setRefreshing(true);setRefreshRequest(v=>v+1);}}/>:undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
  <Animated.View style={{gap:16,opacity:transition}}>
  {tab==='Главная'&&<><Distribution c={c} data={distribution} compact/><ProButton c={c} label="Открыть ссылку" icon="share" onPress={()=>{setShareInput('');setShareOpen(true);}}/></>}
  {tab==='Главная'&&<><View style={[s.hero,{backgroundColor:c.accent}]}><View pointerEvents="none" style={[s.heroCircle,{borderColor:c.inverse,opacity:.09}]}/><View pointerEvents="none" style={[s.heroCircle2,{borderColor:c.inverse,opacity:.09}]}/><Text style={[s.eyebrow,{color:c.inverse,opacity:.75}]}>КОНСТАНТИНОВСК · ГОРОДСКАЯ СЕТЬ</Text><Text style={[s.heroTitle,{color:c.inverse}]}>Твой город.{'\n'}Твои истории.</Text><Text style={{color:c.inverse,opacity:.8,fontSize:14,lineHeight:21}}>Люди, события и возможности рядом.</Text></View><View style={s.quickRow}>{quick('communities','Сообщества',()=>openService('communities'))}{quick('market','Объявления',()=>openService('market'))}{quick('events','Афиша',()=>openService('events'))}</View>{title('ЛЕНТА','Новости города','Новости и важные события Константиновска')}</>}
  <CityAlerts c={c} visible={tab==='Главная'}/>
- <View style={{display:tab==='Главная'?'flex':'none'}}><FeedPro colors={c} visible={tab==='Главная'} composeRequest={composeRequest} searchRequest={searchRequest} onProfile={()=>setTab('Профиль')}/></View>
+ <View style={{display:tab==='Главная'?'flex':'none'}}><FeedPro colors={c} visible={tab==='Главная'} composeRequest={composeRequest} searchRequest={searchRequest} refreshRequest={refreshRequest} onRefreshDone={()=>setRefreshing(false)} onProfile={()=>setTab('Профиль')}/></View>
  {tab==='Чаты'&&<><ChatPro colors={c} onProfile={()=>setTab('Профиль')} initialChat={chatTarget} onOpened={()=>setChatTarget(null)}/></>}
  {tab==='Сервисы'&&communities&&<><ProButton c={c} label="Сервисы города" onPress={()=>setCommunities(false)}/>{title('СООБЩЕСТВА','Вместе ближе','Объединяем людей и интересы')}<CommunitiesPro colors={c} onProfile={()=>setTab('Профиль')}/></>}
  {tab==='Сервисы'&&cityService&&!communities&&<><ProButton c={c} label="Сервисы города" onPress={()=>setCityService(null)}/><CityServices key={cityService} category={cityService} colors={c} onProfile={()=>setTab('Профиль')} onChat={openChat}/></>}

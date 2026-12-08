@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "export:android": "expo export --platform android",
-    "check:expo-deps": "node scripts/check-expo-deps.cjs"
+    "check:expo-deps": "node scripts/check-expo-deps.cjs",
+    "postinstall": "node scripts/patch-phosphor.cjs"
   },
   "dependencies": {
     "expo": "~55.0.0",
