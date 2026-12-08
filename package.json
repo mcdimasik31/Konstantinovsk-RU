@@ -46,7 +46,10 @@
     "react-native-gesture-handler": "~2.30.0",
     "expo-image": "~55.0.11",
     "@react-native-community/netinfo": "11.5.2",
-    "@tanstack/react-query": "^5.90.20"
+    "@tanstack/react-query": "^5.90.20",
+    "@shopify/flash-list": "2.0.2",
+    "zustand": "^5.0.11",
+    "expo-sqlite": "~55.0.20"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
