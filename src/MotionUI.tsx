@@ -7,11 +7,11 @@ const AnimatedPressable=Animated.createAnimatedComponent(Pressable);
 export function MotionPress({style,onPressIn,onPressOut,disabled,children,...rest}:Omit<PressableProps,'style'|'children'>&{style?:StyleProp<ViewStyle>;children:React.ReactNode}){
  const scale=useSharedValue(1),animated=useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));
  useEffect(()=>{if(disabled)scale.value=1;},[disabled,scale]);
- return <AnimatedPressable {...rest} disabled={disabled} onPressIn={e=>{scale.value=withTiming(motion.press,{duration:90,reduceMotion:ReduceMotion.System});onPressIn?.(e);}} onPressOut={e=>{scale.value=withSpring(1,{...motion.spring,reduceMotion:ReduceMotion.System});onPressOut?.(e);}} style={[style,animated]}>{children}</AnimatedPressable>;
+ return <AnimatedPressable {...rest} disabled={disabled} onPressIn={e=>{scale.value=withTiming(motion.press,{duration:55,reduceMotion:ReduceMotion.System});onPressIn?.(e);}} onPressOut={e=>{scale.value=withSpring(1,{...motion.spring,reduceMotion:ReduceMotion.System});onPressOut?.(e);}} style={[style,animated]}>{children}</AnimatedPressable>;
 }
 export function MotionPanel({children,style,revision,enabled=true,distance=8}:{children:React.ReactNode;style?:StyleProp<ViewStyle>;revision?:string|number;enabled?:boolean;distance?:number}){
  const p=useSharedValue(1);
- useEffect(()=>{cancelAnimation(p);p.value=enabled?0:1;if(enabled)p.value=withTiming(1,{duration:motion.normal,reduceMotion:ReduceMotion.System});return()=>cancelAnimation(p);},[revision,enabled,p]);
+ useEffect(()=>{cancelAnimation(p);p.value=enabled?0:1;if(enabled)p.value=withTiming(1,{duration:Math.min(motion.normal,140),reduceMotion:ReduceMotion.System});return()=>cancelAnimation(p);},[revision,enabled,p]);
  const animated=useAnimatedStyle(()=>({opacity:.78+.22*p.value,transform:[{translateY:distance*(1-p.value)}]}));
  return <Animated.View style={[style,animated]}>{children}</Animated.View>;
 }
