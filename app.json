@@ -2,7 +2,7 @@
   "expo": {
     "name": "КОНСТАНТИНОВСК.RU",
     "slug": "konstantinovsk-ru",
-    "version": "0.9.30",
+    "version": "0.9.31",
     "orientation": "portrait",
     "icon": "./assets/icon-polished.png",
     "userInterfaceStyle": "automatic",
@@ -123,7 +123,7 @@
             ]
           },
           "fonts": [
-            "./node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/MaterialCommunityIcons.ttf"
+            "./node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf"
           ]
         }
       ],
