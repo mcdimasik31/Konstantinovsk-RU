@@ -4,4 +4,4 @@ export const validPassword = (value:string) => value.length >= 10 && value.lengt
 export const normalizeUsername = (value:string) => value.trim().toLowerCase();
 export const validUsername = (value:string) => /^[a-z0-9_]{3,24}$/.test(normalizeUsername(value));
 export const validCode = (value:string) => /^\d{6,10}$/.test(value.trim());
-export const validProfile = (name:string, username:string, bio:string) => name.trim().length >= 2 && name.trim().length <= 70 && validUsername(username) && bio.length <= 300;
+export const validProfile = (name:string, username:string, bio:string) => name.trim().length >= 2 && name.trim().length <= 70 && validUsername(username) && bio.length <= 500;
