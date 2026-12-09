@@ -131,4 +131,15 @@ begin
  end loop;return new;
 end $$;
 
+create or replace function public.kr_chat_mention_search(cid uuid,query text default '')
+returns table(id uuid,display_name text,username text)
+language sql stable security definer set search_path='' as $$
+ select p.id,p.display_name,p.username from public.kr_chat_members m join public.kr_profiles p on p.id=m.user_id
+ where m.chat_id=cid and public.kr_chat_access(cid) and p.id<>public.kr_active_uid() and not public.kr_chat_blocked(public.kr_active_uid(),p.id)
+ and char_length(coalesce(query,''))<=24 and strpos(p.username,lower(coalesce(query,'')))=1
+ order by p.username,p.id limit 12
+$$;
+revoke all on function public.kr_chat_mention_search(uuid,text) from public,anon,authenticated;
+grant execute on function public.kr_chat_mention_search(uuid,text) to authenticated;
+
 commit;
