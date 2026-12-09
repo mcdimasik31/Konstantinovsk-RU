@@ -1,9 +1,12 @@
+import {AppState} from 'react-native';
 import {Image} from 'expo-image';
 import {supabase} from './backend';
 // Only short-lived, authorized URLs and in-memory bitmaps. Never persist credentials or private photos.
 type Cached={url:string;until:number};
 const cache=new Map<string,Cached>(),pending=new Map<string,Promise<string>>();
 let owner:string|null|undefined,epoch=0;
+function prune(){const now=Date.now();for(const [k,v] of cache)if(v.until<=now)cache.delete(k);}
+AppState.addEventListener('change',state=>{if(state==='active')prune();});
 function reset(uid:string|null){if(owner===uid)return;owner=uid;epoch++;cache.clear();pending.clear();void Image.clearMemoryCache().catch(()=>{});}
 supabase?.auth.onAuthStateChange((_event,session)=>reset(session?.user.id??null));
 const key=(bucket:string,path:string)=>bucket+'\n'+path;
@@ -14,7 +17,7 @@ export async function mediaUrls(bucket:string,paths:string[],force=false):Promis
  if(owner===undefined)reset(uid);
  if(owner!==uid)return {};
  const token=epoch,unique=Array.from(new Set(paths.filter(Boolean))).slice(0,100),now=Date.now();
- for(const [k,v] of cache)if(v.until<=now)cache.delete(k);
+ prune();
  const missing=unique.filter(p=>!pending.has(key(bucket,p))&&(force||!((cache.get(key(bucket,p))?.until??0)>now)));
  if(missing.length){
  const promise=(async()=>{try{const {data,error}=await client.storage.from(bucket).createSignedUrls(missing,60);if(error||token!==epoch)return {} as Record<string,string>;
