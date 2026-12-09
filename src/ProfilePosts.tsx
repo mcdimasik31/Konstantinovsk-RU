@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Pressable,View} from 'react-native';
 import {Text,TextInput} from './Typography';
 import {supabase} from './backend';
+import {warmImages} from './mediaCache';
 import {PersonalComposer} from './PersonalComposer';
 import {postReactions} from './publicationLogic';
 import {Attachment} from './FeedPro';
@@ -18,7 +19,7 @@ export function ProfilePosts({c,id,own=false}:{c:Colors;id:string;own?:boolean})
  const [section,setSection]=useState<Section>('all'),[rows,setRows]=useState<Item[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[page,setPage]=useState(0),[more,setMore]=useState(false),[selected,setSelected]=useState<Item|null>(null),[mode,setMode]=useState<'comments'|'report'>('comments'),[comment,setComment]=useState(''),[comments,setComments]=useState<Comment[]>([]),[commentPage,setCommentPage]=useState(0),[commentMore,setCommentMore]=useState(false);
  const live=useRef(true),lock=useRef(false);
  const run=async(fn:()=>Promise<void>)=>{if(lock.current||!supabase)return;lock.current=true;setBusy(true);setError('');try{await fn();}catch{if(live.current)setError('Не удалось выполнить действие. Проверьте подключение и доступ к публикации.');}finally{lock.current=false;if(live.current)setBusy(false);}};
- const load=async(next:Section,offset=0)=>{const {data,error:e}=await supabase!.rpc('kr_profile_posts',{target_id:id,section_value:next,page_offset:offset});if(e)throw e;if(live.current){const items=(data||[]) as Item[];setRows(items);setSection(next);setPage(offset);setMore(items.length===20);}};
+ const load=async(next:Section,offset=0)=>{const {data,error:e}=await supabase!.rpc('kr_profile_posts',{target_id:id,section_value:next,page_offset:offset});if(e)throw e;if(live.current){const items=(data||[]) as Item[];void warmImages('kr-post-media',items.filter(p=>p.media==='image'&&p.media_key).map(p=>p.media_key)).catch(()=>{});setRows(items);setSection(next);setPage(offset);setMore(items.length===20);}};
  useEffect(()=>{live.current=true;void run(()=>load('all'));return()=>{live.current=false;};},[]);
  const action=async(p:Item,operation:string,value='')=>{const {error:e}=await supabase!.rpc('kr_post_action',{pid:p.id,operation,value});if(e)throw e;};
  const loadComments=async(p:Item,offset=0)=>{const {data,error:e}=await supabase!.rpc('kr_post_comments',{pid:p.id,page_offset:offset});if(e)throw e;if(live.current){const items=(data||[]) as Comment[];setComments(items);setCommentPage(offset);setCommentMore(items.length===30);}};
