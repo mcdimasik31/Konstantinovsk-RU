@@ -5,8 +5,8 @@ import {secureStorage,supabase} from './backend';
 import {useNetworkStore} from './networkStore';
 import {parseOutbox,eligibleText,expireTexts,retryableTextError} from './outboxLogic';
 import type {PendingText} from './outboxLogic';
-type State={owner:string|null;ready:boolean;items:PendingText[];sending:string|null;error:string};
-export const useOutbox=create<State>(()=>({owner:null,ready:false,items:[],sending:null,error:''}));
+type State={owner:string|null;ready:boolean;items:PendingText[];sending:string|null;error:string;lastDelivery:string|null};
+export const useOutbox=create<State>(()=>({owner:null,ready:false,items:[],sending:null,error:'',lastDelivery:null}));
 let owner:string|null=null,generation=0,serial=Promise.resolve(),flushing=false,retryAt=0,delay=2000;
 const key=(uid:string)=>'konsta.outbox.'+uid;
 const serially=<T,>(fn:()=>Promise<T>)=>{const next=serial.then(fn,fn);serial=next.then(()=>{},()=>{});return next;};
@@ -15,7 +15,7 @@ function changeOwner(uid:string|null){
  if(uid===owner&&useOutbox.getState().ready)return;
  if(uid===owner&&uid!==null)return;
  const previous=owner,token=++generation;owner=uid;retryAt=0;delay=2000;
- useOutbox.setState({owner:uid,ready:false,items:[],sending:null,error:''});
+ useOutbox.setState({owner:uid,ready:false,items:[],sending:null,error:'',lastDelivery:null});
  void serially(async()=>{if(previous&&previous!==uid)await secureStorage.removeItem(key(previous)).catch(()=>{});if(!uid||token!==generation)return;
  try{const items=expireTexts(parseOutbox(await secureStorage.getItem(key(uid))),Date.now());if(token===generation)useOutbox.setState({items,ready:true});}
  catch{if(token===generation)useOutbox.setState({error:'Не удалось прочитать защищённую очередь. Текст пока не отправляется.',ready:false});}
@@ -45,7 +45,7 @@ export async function flushOutbox(){
  const {error}=await supabase.rpc('kr_chat_send_once',{cid:item.chat,content:item.body,reply:item.reply,request_id:item.id,sender_id:uid});
  if(token!==generation)return;
  if(error&&retryableTextError(error)){retryAt=Date.now()+delay;delay=Math.min(60000,delay*2);return;}
- await serially(async()=>{if(token!==generation)return;const s=useOutbox.getState();const next=error?s.items.map(x=>x.id===item.id?{...x,failed:true}:x):s.items.filter(x=>x.id!==item.id);await persist(uid,next);if(token===generation)useOutbox.setState({items:next,error:error?(error.code==='PGRST202'?'Установите миграцию 026_speed_outbox.sql.':'Сообщение не отправлено. Проверьте доступ к чату.'):''});});
+ await serially(async()=>{if(token!==generation)return;const s=useOutbox.getState();const next=error?s.items.map(x=>x.id===item.id?{...x,failed:true}:x):s.items.filter(x=>x.id!==item.id);await persist(uid,next);if(token===generation)useOutbox.setState({items:next,lastDelivery:error?s.lastDelivery:item.id,error:error?(error.code==='PGRST202'?'Установите миграцию 026_speed_outbox.sql.':'Сообщение не отправлено. Проверьте доступ к чату.'):''});});
  retryAt=0;delay=2000;again=true;
  }catch{if(token===generation){retryAt=Date.now()+delay;delay=Math.min(60000,delay*2);}}
  finally{flushing=false;if(token===generation){useOutbox.setState({sending:null});if(again&&eligibleText(useOutbox.getState().items,Date.now()))void flushOutbox();}}
