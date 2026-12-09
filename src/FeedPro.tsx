@@ -3,7 +3,7 @@ import {ActivityIndicator,Alert,AppState,Modal,Pressable,ScrollView,StyleSheet,V
 import {Text,TextInput} from './Typography';
 import {Image as ExpoImage} from 'expo-image';
 import {stableSnapshot} from './technicalLogic';
-import {useOffline} from './networkStore';
+import {useOffline,useNetworkStore} from './networkStore';
 import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';
 import {File} from 'expo-file-system';
@@ -44,7 +44,7 @@ export function Attachment({entry,c}:{entry:Pick<Entry,'media'|'media_key'>;c:Co
  const [url,setUrl]=useState(''),[viewer,setViewer]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(false);
  const serial=useRef(0);
  const load=async(force=false)=>{const ticket=++serial.current;setLoading(true);setError(false);try{const signed=await mediaUrl(bucket,entry.media_key,force);if(ticket!==serial.current)return;if(!signed)throw Error('media');setUrl(signed);}catch{if(ticket===serial.current){setError(true);setUrl('');}}finally{if(ticket===serial.current)setLoading(false);}};
- useEffect(()=>{setUrl('');setViewer(false);setLoading(false);setError(false);if(entry.media==='image'){void load();const t=setInterval(()=>{if(AppState.currentState==='active')void load(true);},45000);return()=>{serial.current++;clearInterval(t);};}return()=>{serial.current++;};},[entry.media,entry.media_key]);
+ useEffect(()=>{setUrl('');setViewer(false);setLoading(false);setError(false);if(entry.media==='image'){void load();const t=setInterval(()=>{if(AppState.currentState==='active'&&!useNetworkStore.getState().offline)void load(true);},45000);return()=>{serial.current++;clearInterval(t);};}return()=>{serial.current++;};},[entry.media,entry.media_key]);
  return <View style={{gap:6}}>{url?(entry.media==='image'?<Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><ExpoImage source={{uri:url}} cachePolicy="memory" contentFit="contain" recyclingKey={url} style={s.media} onError={()=>{setUrl('');setError(true);}}/></Pressable>:<Movie url={url}/>):null}
  <Pressable onPress={()=>{if(url){serial.current++;setUrl('');setLoading(false);}else void load(true);}} disabled={loading} style={[s.button,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'600'}}>{loading?'Загрузка…':url?'Закрыть вложение':error?'Повторить загрузку':entry.media==='image'?'Открыть фотографию':'Смотреть видео'}</Text></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></View>;
 }
