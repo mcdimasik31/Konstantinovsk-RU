@@ -25,7 +25,7 @@ verifier=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | 
 apk=android/app/build/outputs/apk/release/app-release.apk
 [[ -s "$apk" ]] || { echo 'Gradle не создал APK'; exit 1; }
 mkdir -p output
-out="output/Konstantinovsk-RU-0.9.28-alpha.${GITHUB_RUN_NUMBER:-local}.apk"
+out="output/Konstantinovsk-RU-0.9.29-alpha.${GITHUB_RUN_NUMBER:-local}.apk"
 # apksigner заменяет предыдущую подпись, не изменяя постоянный ключ.
 "$verifier" sign --ks "$KONSTA_KEYSTORE" --ks-type PKCS12 \
   --ks-key-alias konstantinovsk --ks-pass env:KONSTA_KEYSTORE_PASSWORD \
