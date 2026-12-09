@@ -1,61 +1,71 @@
 import React from 'react';
-import {LinkIcon} from 'phosphor-react-native/src/icons/Link';
-import {HouseIcon} from 'phosphor-react-native/src/icons/House';
-import {ChatCircleIcon} from 'phosphor-react-native/src/icons/ChatCircle';
-import {PlusCircleIcon} from 'phosphor-react-native/src/icons/PlusCircle';
-import {SquaresFourIcon} from 'phosphor-react-native/src/icons/SquaresFour';
-import {UserPlusIcon} from 'phosphor-react-native/src/icons/UserPlus';
-import {UserMinusIcon} from 'phosphor-react-native/src/icons/UserMinus';
-import {UserCircleIcon} from 'phosphor-react-native/src/icons/UserCircle';
-import {MagnifyingGlassIcon} from 'phosphor-react-native/src/icons/MagnifyingGlass';
-import {BellIcon} from 'phosphor-react-native/src/icons/Bell';
-import {CaretRightIcon} from 'phosphor-react-native/src/icons/CaretRight';
-import {ArrowLeftIcon} from 'phosphor-react-native/src/icons/ArrowLeft';
-import {XIcon} from 'phosphor-react-native/src/icons/X';
-import {ArrowsClockwiseIcon} from 'phosphor-react-native/src/icons/ArrowsClockwise';
-import {ShoppingBagIcon} from 'phosphor-react-native/src/icons/ShoppingBag';
-import {BriefcaseIcon} from 'phosphor-react-native/src/icons/Briefcase';
-import {CalendarBlankIcon} from 'phosphor-react-native/src/icons/CalendarBlank';
-import {StorefrontIcon} from 'phosphor-react-native/src/icons/Storefront';
-import {MapPinIcon} from 'phosphor-react-native/src/icons/MapPin';
-import {HandHeartIcon} from 'phosphor-react-native/src/icons/HandHeart';
-import {HouseLineIcon} from 'phosphor-react-native/src/icons/HouseLine';
-import {LightbulbIcon} from 'phosphor-react-native/src/icons/Lightbulb';
-import {UsersThreeIcon} from 'phosphor-react-native/src/icons/UsersThree';
-import {PencilSimpleIcon} from 'phosphor-react-native/src/icons/PencilSimple';
-import {ImageIcon} from 'phosphor-react-native/src/icons/Image';
-import {VideoCameraIcon} from 'phosphor-react-native/src/icons/VideoCamera';
-import {PaperPlaneTiltIcon} from 'phosphor-react-native/src/icons/PaperPlaneTilt';
-import {BookmarkSimpleIcon} from 'phosphor-react-native/src/icons/BookmarkSimple';
-import {CheckIcon} from 'phosphor-react-native/src/icons/Check';
-import {ShieldCheckIcon} from 'phosphor-react-native/src/icons/ShieldCheck';
-import {TrashIcon} from 'phosphor-react-native/src/icons/Trash';
-import {FlagIcon} from 'phosphor-react-native/src/icons/Flag';
-import {ArrowBendUpLeftIcon} from 'phosphor-react-native/src/icons/ArrowBendUpLeft';
-import {MoonIcon} from 'phosphor-react-native/src/icons/Moon';
-import {SunIcon} from 'phosphor-react-native/src/icons/Sun';
-import {DeviceMobileIcon} from 'phosphor-react-native/src/icons/DeviceMobile';
-import {MicrophoneIcon} from 'phosphor-react-native/src/icons/Microphone';
-import {PushPinIcon} from 'phosphor-react-native/src/icons/PushPin';
-import {LockIcon} from 'phosphor-react-native/src/icons/Lock';
-import {ProhibitIcon} from 'phosphor-react-native/src/icons/Prohibit';
-import {InfoIcon} from 'phosphor-react-native/src/icons/Info';
-import {QuestionIcon} from 'phosphor-react-native/src/icons/Question';
-import {SignOutIcon} from 'phosphor-react-native/src/icons/SignOut';
-import {DotsThreeIcon} from 'phosphor-react-native/src/icons/DotsThree';
-import {FadersIcon} from 'phosphor-react-native/src/icons/Faders';
-import {ShareNetworkIcon} from 'phosphor-react-native/src/icons/ShareNetwork';
-import {HeartIcon} from 'phosphor-react-native/src/icons/Heart';
-import {ArrowDownIcon} from 'phosphor-react-native/src/icons/ArrowDown';
-import {PlayIcon} from 'phosphor-react-native/src/icons/Play';
-import {PauseIcon} from 'phosphor-react-native/src/icons/Pause';
-import {PaperclipIcon} from 'phosphor-react-native/src/icons/Paperclip';
-import {SmileyIcon} from 'phosphor-react-native/src/icons/Smiley';
-import {BellSlashIcon} from 'phosphor-react-native/src/icons/BellSlash';
-import {ChecksIcon} from 'phosphor-react-native/src/icons/Checks';
-const icons={link:LinkIcon,userPlus:UserPlusIcon,userMinus:UserMinusIcon,attachment:PaperclipIcon,emoji:SmileyIcon,mute:BellSlashIcon,checks:ChecksIcon,down:ArrowDownIcon,play:PlayIcon,pause:PauseIcon,home:HouseIcon,chat:ChatCircleIcon,plus:PlusCircleIcon,grid:SquaresFourIcon,user:UserCircleIcon,search:MagnifyingGlassIcon,bell:BellIcon,arrow:CaretRightIcon,back:ArrowLeftIcon,close:XIcon,refresh:ArrowsClockwiseIcon,market:ShoppingBagIcon,jobs:BriefcaseIcon,events:CalendarBlankIcon,business:StorefrontIcon,places:MapPinIcon,help:HandHeartIcon,lost:HouseLineIcon,ideas:LightbulbIcon,communities:UsersThreeIcon,edit:PencilSimpleIcon,image:ImageIcon,video:VideoCameraIcon,send:PaperPlaneTiltIcon,save:BookmarkSimpleIcon,check:CheckIcon,shield:ShieldCheckIcon,trash:TrashIcon,flag:FlagIcon,reply:ArrowBendUpLeftIcon,moon:MoonIcon,sun:SunIcon,phone:DeviceMobileIcon,mic:MicrophoneIcon,pin:PushPinIcon,lock:LockIcon,ban:ProhibitIcon,info:InfoIcon,helpCircle:QuestionIcon,logout:SignOutIcon,more:DotsThreeIcon,filter:FadersIcon,share:ShareNetworkIcon,heart:HeartIcon} as const;
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+type Glyph=React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+const icons={
+ "link": "link-variant",
+ "userPlus": "account-plus-outline",
+ "userMinus": "account-minus-outline",
+ "attachment": "paperclip",
+ "emoji": "emoticon-outline",
+ "mute": "bell-off-outline",
+ "checks": "check-all",
+ "down": "arrow-down",
+ "play": "play",
+ "pause": "pause",
+ "home": "home-outline",
+ "chat": "message-text-outline",
+ "plus": "plus-circle-outline",
+ "grid": "view-grid-outline",
+ "user": "account-circle-outline",
+ "search": "magnify",
+ "bell": "bell-outline",
+ "arrow": "chevron-right",
+ "back": "arrow-left",
+ "close": "close",
+ "refresh": "refresh",
+ "market": "shopping-outline",
+ "jobs": "briefcase-outline",
+ "events": "calendar-month-outline",
+ "business": "storefront-outline",
+ "places": "map-marker-outline",
+ "help": "hand-heart-outline",
+ "lost": "home-search-outline",
+ "ideas": "lightbulb-outline",
+ "communities": "account-group-outline",
+ "edit": "pencil-outline",
+ "image": "image-outline",
+ "video": "video-outline",
+ "send": "send-outline",
+ "save": "bookmark-outline",
+ "check": "check",
+ "shield": "shield-check-outline",
+ "trash": "trash-can-outline",
+ "flag": "flag-outline",
+ "reply": "reply-outline",
+ "moon": "weather-night",
+ "sun": "weather-sunny",
+ "phone": "cellphone",
+ "mic": "microphone-outline",
+ "pin": "pin-outline",
+ "lock": "lock-outline",
+ "ban": "cancel",
+ "info": "information-outline",
+ "helpCircle": "help-circle-outline",
+ "logout": "logout",
+ "more": "dots-horizontal",
+ "filter": "tune-variant",
+ "share": "share-variant-outline",
+ "heart": "heart-outline",
+ "channel": "bullhorn-outline",
+ "publicPage": "card-account-details-outline",
+ "unlock": "lock-open-variant-outline",
+ "locate": "crosshairs-gps"
+} as const satisfies Record<string,Glyph>;
 export type IconName=keyof typeof icons;
-export function Icon({name,color,size=22,filled=false}:{name:IconName;color:string;size?:number;filled?:boolean}){const Glyph=icons[name];return <Glyph color={color} size={size} weight={filled?'fill':'regular'}/>;}
+const activeIcons:Partial<Record<IconName,Glyph>>={"home":"home","chat":"message-text","user":"account-circle","grid":"view-grid","bell":"bell","heart":"heart","save":"bookmark","pin":"pin","communities":"account-group","plus":"plus-circle","image":"image","video":"video","lock":"lock","shield":"shield-check"};
+export function Icon({name,color,size=22,filled=false}:{name:IconName;color:string;size?:number;filled?:boolean}){
+ return <MaterialCommunityIcons name={filled?(activeIcons[name]||icons[name]):icons[name]} color={color} size={size}/>;
+}
 export function actionIcon(label:string):IconName|undefined{
  if(/^(←|Назад|Сервисы города$|Каталог$|Разделы управления$|Профиль$)/.test(label))return 'back';if(/^(＋|Создать|Новый чат|Что нового)/.test(label))return 'plus';if(/^(Обновить|Найти \/ обновить)/.test(label))return 'refresh';if(/^(Найти|Поиск|Скрыть поиск)/.test(label))return 'search';if(/^Закрыть/.test(label))return 'back';if(/^(Отмена|Отменить)/.test(label))return 'close';if(/^(Фото|Выбрать фотографию|Аватар|Обложка)/.test(label))return 'image';if(/^Видео/.test(label))return 'video';if(/^(Отправить|Опубликовать)/.test(label))return 'send';if(/^(Изменить|Редактировать)/.test(label))return 'edit';if(/^(Сохранено|В избранное|В избранном)/.test(label))return 'save';if(/^Удалить/.test(label))return 'trash';if(/^Жалоба/.test(label))return 'flag';if(/^Комментарии/.test(label))return 'chat';if(/^(Репост|Ответить)/.test(label))return 'reply';if(/^Администрирование/.test(label))return 'shield';if(/^(🎙|Записать)/.test(label))return 'mic';if(/^(Закрепить|Открепить)/.test(label))return 'pin';return undefined;
 }
