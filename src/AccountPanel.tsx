@@ -21,6 +21,7 @@ import {ProfilePro,ProfileMedia} from './ProfilePro';
 import type {ProfileArea} from './ProfilePro';
 import {CategoryGroup,CategoryRow} from './CategoryUI';
 import {APP_VERSION,isNetworkError} from './technicalLogic';
+import {readSnapshot} from './sessionSnapshots';
 import {loadOwnProfile,saveOwnProfile,clearOwnProfile} from './ownProfileCache';
 import {useOffline} from './networkStore';
 import {BadgeName,useStaff,ShareObject} from './GovernanceUI';
@@ -61,7 +62,7 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  useEffect(()=>{if(visible)onPageChange();},[page,visible]);
  useEffect(()=>{if(visible&&peopleRequest>lastPeopleRequest.current){lastPeopleRequest.current=peopleRequest;setIncomingRequest(peopleRequest);setPage('people');}},[visible,peopleRequest]);
  useEffect(()=>{setPage('root');setAvatar(false);setCover(false);setStatus('');setCounts({friends:0,followers:0,following:0});setVerified(false);savedProfile.current=blank;},[uid]);
- useEffect(()=>{if(!supabase||!uid||!visible||page!=='root')return;let alive=true;Promise.resolve(supabase.from('kr_profiles').select('avatar,cover,verified,status').eq('id',uid).maybeSingle()).then(({data,error})=>{if(alive){setAvatar(!error&&!!data?.avatar);setCover(!error&&!!data?.cover);setStatus(!error?data?.status||'':'');setVerified(!error&&!!data?.verified);}}).catch(()=>{if(alive){setAvatar(false);setCover(false);setVerified(false);}});void Promise.resolve(supabase.rpc('kr_profile_stats')).then(({data,error})=>{if(alive&&!error&&data)setCounts(data as typeof counts);}).catch(()=>{});return()=>{alive=false;};},[uid,visible,page]);
+ useEffect(()=>{if(!supabase||!uid||!visible||page!=='root')return;const cached=readSnapshot<{avatar:boolean;cover:boolean;verified:boolean;status:string}>(uid,'own-profile-meta');if(cached){setAvatar(!!cached.avatar);setCover(!!cached.cover);setVerified(!!cached.verified);setStatus(cached.status||'');}let alive=true;Promise.resolve(supabase.from('kr_profiles').select('avatar,cover,verified,status').eq('id',uid).maybeSingle()).then(({data,error})=>{if(alive){setAvatar(!error&&!!data?.avatar);setCover(!error&&!!data?.cover);setStatus(!error?data?.status||'':'');setVerified(!error&&!!data?.verified);}}).catch(()=>{if(alive){setAvatar(false);setCover(false);setVerified(false);}});void Promise.resolve(supabase.rpc('kr_profile_stats')).then(({data,error})=>{if(alive&&!error&&data)setCounts(data as typeof counts);}).catch(()=>{});return()=>{alive=false;};},[uid,visible,page]);
  const back=()=>{if(lock.current||busy)return;Keyboard.dismiss();setBioOpen(false);setShare(false);setPassword('');setShow(false);setMessage('');if(page==='edit'){setProfile(savedProfile.current);setEditing(!savedProfile.current.username);}setPage('root');};
  useEffect(()=>{if(!visible)return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{if(page==='root'){if(!lock.current)onHome();}else back();return true;});return()=>sub.remove();},[visible,page,busy,onHome]);
  useEffect(()=>{setProfile(blank);setEditing(false);setProfileUid(null);setCachedOwn(null);const ticket=++cacheRead.current;if(!uid)return;let alive=true;void loadOwnProfile(uid).then(p=>{if(alive&&ticket===cacheRead.current&&p)setCachedOwn({uid,profile:p});});return()=>{alive=false;};},[uid]);
