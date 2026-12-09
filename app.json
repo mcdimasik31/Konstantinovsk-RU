@@ -10,7 +10,9 @@
       "package": "ru.konstantinovsk.social",
       "versionCode": 1,
       "permissions": [
-        "android.permission.VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "intentFilters": [
         {
@@ -54,7 +56,7 @@
         {
           "photosPermission": "Разрешите выбрать фото профиля.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Разрешите записывать голосовые сообщения."
         }
       ],
       [
