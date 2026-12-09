@@ -15,6 +15,8 @@ import type {MenuAction} from './ExperienceUI';
 import {BadgeName,useBadges,EntityVerification,ShareObject} from './GovernanceUI';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 import {CityCalendar,CityDetail,CityPolls} from './CityProUI';
+import {CityAddress} from './CityAddress';
+import type {AddressMatch} from './CityAddress';
 import {galleryKey} from './cityProLogic';
 type Entry={id:string;author_id:string;author_name:string;username:string;category:CityCategory;subtype:string;title:string;description:string;price:number|null;address:string;event_date:string|null;contact:string;photo:boolean;state:string;created_at:string;saved:boolean;supported:boolean;support_count:number};
 type Section='all'|'mine'|'saved';
@@ -34,7 +36,9 @@ export function CityServices({category,colors:c,onProfile,onChat}:{category:City
  return <CitySession key={uid+category} uid={uid} category={category} c={c} onChat={onChat}/>;
 }
 function CitySession({uid,category,c,onChat}:{uid:string;category:CityCategory;c:Colors;onChat?:(id:string)=>void}){
- const client=supabase!,meta=categories[category],empty=():CityDraft=>({title:'',description:'',subtype:Object.keys(meta.types)[0],price:'',address:'',date:'',contact:''});
+ const addressMatch=useRef<AddressMatch|null>(null);
+ const cityAddress=['places','business','events'].includes(category);
+ const client=supabase!,meta=categories[category],empty=():CityDraft=>({title:'',description:'',subtype:Object.keys(meta.types)[0],price:'',address:cityAddress?'Константиновск':'',date:'',contact:''});
  const [section,setSection]=useState<Section>('all'),[query,setQuery]=useState(''),[sub,setSub]=useState(''),[sort,setSort]=useState<Sort>('new'),[rows,setRows]=useState<Entry[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[form,setForm]=useState<CityDraft|null>(null),[edit,setEdit]=useState<Entry|null>(null),[photo,setPhoto]=useState<ImagePicker.ImagePickerAsset|null>(null),[dropPhoto,setDropPhoto]=useState(false),[report,setReport]=useState<Entry|null>(null),[reason,setReason]=useState(''),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[filters,setFilters]=useState(false),[filterSub,setFilterSub]=useState(''),[filterSort,setFilterSort]=useState<Sort>('new'),[shareId,setShareId]=useState<string|null>(null),[verifyId,setVerifyId]=useState<string|null>(null),[detail,setDetail]=useState<Entry|null>(null),[calendar,setCalendar]=useState(false),[polls,setPolls]=useState(false);
  const badges=useBadges('city',rows.map(v=>v.id),uid),authors=useBadges('profile',rows.map(v=>v.author_id),uid);
  const lock=useRef(false),alive=useRef(true);
@@ -49,7 +53,7 @@ function CitySession({uid,category,c,onChat}:{uid:string;category:CityCategory;c
  const input=(label:string,value:string,set:(v:string)=>void,maxLength:number,multiline=false)=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={set} editable={!busy} maxLength={maxLength} multiline={multiline} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle},multiline?{minHeight:80,textAlignVertical:'top'}:null]}/>;
  const card=[s.card,{backgroundColor:c.card,borderColor:c.line}];
  const choose=()=>void run(async()=>{const p=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:1,exif:false});if(!p.canceled&&p.assets[0]){setPhoto(p.assets[0]);setDropPhoto(false);}});
- const start=(entry?:Entry)=>{setEdit(entry||null);setForm(entry?{title:entry.title,description:entry.description,subtype:entry.subtype,price:entry.price===null?'':String(entry.price),address:entry.address,date:entry.event_date||'',contact:entry.contact}:empty());setPhoto(null);setDropPhoto(false);setReport(null);};
+ const start=(entry?:Entry)=>{addressMatch.current=null;setEdit(entry||null);setForm(entry?{title:entry.title,description:entry.description,subtype:entry.subtype,price:entry.price===null?'':String(entry.price),address:entry.address,date:entry.event_date||'',contact:entry.contact}:empty());setPhoto(null);setDropPhoto(false);setReport(null);};
  const cancel=()=>{setForm(null);setEdit(null);setPhoto(null);setDropPhoto(false);};
  const submit=()=>void run(async()=>{if(!form||!validDraft(category,form))return;let bytes:ArrayBuffer|null=null;
  if(photo){const a=photo,actions=Math.max(a.width,a.height)>1600?[{resize:a.width>=a.height?{width:1600}:{height:1600}}]:[];const r=await manipulateAsync(a.uri,actions,{compress:.82,format:SaveFormat.JPEG,base64:true});if(!r.base64)throw Error('image');bytes=decode(r.base64);if(bytes.byteLength>5242880)throw Error('size');}
@@ -60,6 +64,7 @@ function CitySession({uid,category,c,onChat}:{uid:string;category:CityCategory;c
  if(bytes){const {error:e}=await client.storage.from(bucket).upload(key,bytes,{contentType:'image/jpeg',upsert:true,cacheControl:'0'});if(e)throw e;await call('kr_city_action',{eid:id,operation:'photo_on',value:''});}
  else if(dropPhoto){await call('kr_city_action',{eid:id,operation:'photo_off',value:''});await client.storage.from(bucket).remove([key]);}
  if(!edit||edit.state==='draft')await call('kr_city_action',{eid:id,operation:'publish',value:''});
+ if(!edit&&cityAddress&&addressMatch.current?.label===form.address){const p=addressMatch.current;await call('kr_city_detail_write',{item:id,lat:p.latitude,lon:p.longitude,hours_value:'',website_value:''}).catch(()=>{});}
  cancel();setRevision(v=>v+1);setSection('mine');setQuery('');setSub('');await load('mine','','',sort);});
  const action=(entry:Entry,operation:string,value='')=>void run(async()=>{await call('kr_city_action',{eid:entry.id,operation,value});if(operation==='remove'&&entry.author_id===uid)await client.storage.from(bucket).remove([cityMediaKey(uid,entry.id),...[1,2,3,4].map(slot=>galleryKey(uid,entry.id,slot))]);setReport(null);await load();});
  const confirm=(entry:Entry)=>Alert.alert('Удаление','Скрыть запись без возможности восстановления?',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:()=>action(entry,'remove')}]);
@@ -70,7 +75,7 @@ function CitySession({uid,category,c,onChat}:{uid:string;category:CityCategory;c
  {input('Заголовок',form.title,v=>setForm(d=>d?{...d,title:v}:d),100)}{input('Описание',form.description,v=>setForm(d=>d?{...d,description:v}:d),3000,true)}
  {hasPrice(category)&&input(category==='jobs'?'Зарплата, ₽ (необязательно)':'Цена, ₽ (необязательно)',form.price,v=>setForm(d=>d?{...d,price:v}:d),12)}
  {category==='events'&&input('Дата: ГГГГ-ММ-ДД',form.date,v=>setForm(d=>d?{...d,date:v}:d),10)}
- {input('Адрес в городе (необязательно)',form.address,v=>setForm(d=>d?{...d,address:v}:d),200)}{input('Контакт для связи (необязательно)',form.contact,v=>setForm(d=>d?{...d,contact:v}:d),200)}
+ {cityAddress?<CityAddress c={c} value={form.address} disabled={busy} onChange={v=>setForm(d=>d?{...d,address:v}:d)} onMatch={v=>{addressMatch.current=v;}}/>:input('Адрес в городе (необязательно)',form.address,v=>setForm(d=>d?{...d,address:v}:d),200)}{input('Контакт для связи (необязательно)',form.contact,v=>setForm(d=>d?{...d,contact:v}:d),200)}
  {button('Выбрать фотографию',choose)}{photo?<Image source={{uri:photo.uri}} resizeMode="contain" style={s.photo}/>:edit?.photo&&!dropPhoto?<Photo entry={edit} c={c} revision={revision}/>:null}
  {(photo||edit?.photo&&!dropPhoto)&&button('Убрать фото',()=>{setPhoto(null);setDropPhoto(true);})}
  {button(edit&&edit.state!=='draft'?'Сохранить':'Опубликовать',submit,true,!validDraft(category,form))}{button('Отмена',cancel)}</View>:report?<View style={card}>{heading('Жалоба')}{input('Причина жалобы',reason,setReason,500,true)}{button('Отправить',()=>action(report,'report',reason),true,reason.trim().length<5)}{button('Отмена',()=>setReport(null))}</View>:<>
