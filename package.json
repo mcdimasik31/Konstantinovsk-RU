@@ -13,7 +13,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "export:android": "expo export --platform android",
     "check:expo-deps": "node scripts/check-expo-deps.cjs",
-    "postinstall": "node scripts/patch-phosphor.cjs",
+    "postinstall": "node scripts/patch-phosphor.cjs && node scripts/patch-webrtc.cjs",
     "test:ui": "jest --runInBand",
     "lint": "eslint src/cityProLogic.ts src/chatLogic.ts src/technicalLogic.ts --max-warnings=0",
     "format:check": "prettier --check jest.config.cjs .prettierrc.json",
