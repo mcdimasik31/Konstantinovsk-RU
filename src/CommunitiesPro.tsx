@@ -12,6 +12,7 @@ import {CategoryGroup,CategoryRow} from './CategoryUI';
 import {useAppDialog} from './AppDialog';
 import {ContextActions,Sheet} from './ExperienceUI';
 import {Icon} from './Icons';
+import {ShapeChoice} from './ShapeChoice';
 import {BackButton} from './BackButton';
 import type {MenuAction} from './ExperienceUI';
 import {BadgeName,useBadges,EntityVerification,ShareObject} from './GovernanceUI';
@@ -81,8 +82,8 @@ function CommunitySession({uid,c,initialCommunity,onOpened}:{uid:string;c:Colors
  {busy&&<ActivityIndicator color={c.muted}/>}
  {!!error&&text(error,true)}
  {form?<View style={card}>{heading(form==='create'?'Новое сообщество':'Настройки сообщества')}{input('Название',draft.name,v=>setDraft(d=>({...d,name:v})),70)}{input('Описание',draft.about,v=>setDraft(d=>({...d,about:v})),1000,true)}{text(form==='create'?'Адрес ksp-… назначается автоматически. Собственный адрес — после верификации.':'@'+draft.slug,true)}
- {form==='create'&&(['group','channel','page'] as const).map(v=><View key={v}>{button((draft.kind===v?'✓ ':'')+kinds[v],()=>setDraft(d=>({...d,kind:v})),draft.kind===v)}</View>)}
- {(['open','closed'] as const).map(v=><View key={v}>{button((draft.privacy===v?'✓ ':'')+(v==='open'?'Открытое':'Закрытое'),()=>setDraft(d=>({...d,privacy:v})),draft.privacy===v)}</View>)}
+ {form==='create'&&<><Text style={{color:c.muted,fontWeight:'700'}}>Тип сообщества</Text><View style={{flexDirection:'row',gap:6}}>{(['group','channel','page'] as const).map((v,i)=><ShapeChoice key={v} c={c} label={kinds[v]} icon={(['communities','channel','publicPage'] as const)[i]} selected={draft.kind===v} disabled={busy} onPress={()=>setDraft(d=>({...d,kind:v}))}/>)}</View>{text(draft.kind==='group'?'Общение и публикации участников':draft.kind==='channel'?'Публикации руководителей и подписчики':'Публичная витрина и публикации руководителей',true)}</>}
+ <View style={{flexDirection:'row',gap:8}}>{(['open','closed'] as const).map(v=><ShapeChoice key={v} c={c} icon={v==='open'?'unlock':'lock'} label={v==='open'?'Открытое':'Закрытое'} selected={draft.privacy===v} disabled={busy} onPress={()=>setDraft(d=>({...d,privacy:v}))}/>)}</View>
  {button(form==='create'?'Создать':'Сохранить',submit,true,!validCommunity(draft.name,form==='create'?'ksp-1':draft.slug,draft.about))}{button('Отмена',()=>setForm(null))}</View>:active?<>
  <View style={{borderRadius:28,overflow:'hidden',backgroundColor:c.card}}>
  <View style={{width:'100%',aspectRatio:16/9,backgroundColor:c.soft}}>{active.cover&&<Photo id={active.id} kind="cover" c={c} revision={revision}/>}<View style={{position:'absolute',top:12,left:12,right:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><BackButton c={c} onPress={back}/><Pressable accessibilityLabel="Действия сообщества" accessibilityRole="button" onPress={()=>setActionsOpen(true)} style={{width:44,height:44,borderRadius:15,backgroundColor:c.card,alignItems:'center',justifyContent:'center'}}><Icon name="more" size={25} color={c.text}/></Pressable></View></View>
