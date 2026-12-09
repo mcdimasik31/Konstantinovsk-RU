@@ -18,7 +18,8 @@ async function register(uid:string,ask:boolean){
  if(!pushConfigured||!supabase||ticket!==generation)return false;
  const check=async()=>{const {data}=await supabase!.auth.getSession();return ticket===generation&&data.session?.user.id===uid;};
  if(!await check())return false;
- await Notifications.setNotificationChannelAsync('city',{name:'Городские уведомления',importance:Notifications.AndroidImportance.HIGH});
+ await Notifications.setNotificationChannelAsync('city',{name:'Городские уведомления',importance:Notifications.AndroidImportance.HIGH,lockscreenVisibility:Notifications.AndroidNotificationVisibility.PRIVATE});
+ await registerPushActions().catch(()=>{});
  let p=await Notifications.getPermissionsAsync();if(!p.granted&&ask)p=await Notifications.requestPermissionsAsync();
  if(!p.granted){const old=await SecureStore.getItemAsync(tokenKey);await SecureStore.deleteItemAsync(preference);if(old&&await check()){const result=await supabase.rpc('kr_push_unregister',{device_token:old});if(result.error)throw result.error;await SecureStore.deleteItemAsync(tokenKey);}return false;}
  const native=await Notifications.getDevicePushTokenAsync();if(typeof native.data!=='string'||!await check())return false;
@@ -32,7 +33,34 @@ async function register(uid:string,ask:boolean){
 export async function disableDevicePush(){
  generation++;return sequence(async()=>{const token=await SecureStore.getItemAsync(tokenKey);await SecureStore.deleteItemAsync(preference);if(token&&supabase){const {error}=await supabase.rpc('kr_push_unregister',{device_token:token});if(error)throw error;}await SecureStore.deleteItemAsync(tokenKey);});
 }
-export function usePushOpen(onOpen:()=>void){const fn=useRef(onOpen);fn.current=onOpen;useEffect(()=>{if(!pushConfigured)return;let alive=true;const handle=(response:Notifications.NotificationResponse|null)=>{if(alive&&response?.notification.request.content.data?.kr_notice==='1'){fn.current();void Notifications.clearLastNotificationResponseAsync().catch(()=>{});}};const sub=Notifications.addNotificationResponseReceivedListener(handle);void Notifications.getLastNotificationResponseAsync().then(handle).catch(()=>{});return()=>{alive=false;sub.remove();};},[]);}
+const friendCategory='kr_friend_request';
+async function registerPushActions(){
+ await Notifications.setNotificationCategoryAsync(friendCategory,[{identifier:'kr_friend_accept',buttonTitle:'Добавить',options:{opensAppToForeground:true}},{identifier:'kr_friend_reject',buttonTitle:'Отклонить',options:{opensAppToForeground:true,isDestructive:true}}]);
+}
+export function usePushOpen(onOpen:(noticeId?:string)=>void){
+ const fn=useRef(onOpen);fn.current=onOpen;
+ useEffect(()=>{if(!pushConfigured)return;let alive=true;const handled=new Set<string>();
+ void registerPushActions().catch(()=>{});
+ const handle=async(response:Notifications.NotificationResponse|null)=>{
+ if(!response||!alive)return;
+ const content=response.notification.request.content,raw=content.data||{},nested=typeof raw.body==='string'?(()=>{try{return JSON.parse(raw.body as string) as Record<string,unknown>;}catch{return {};}})():{};
+ const d={...nested,...raw};
+ if(d.kr_notice!=='1')return;
+ const event=response.notification.request.identifier+':'+response.actionIdentifier;
+ if(handled.has(event))return;handled.add(event);
+ try{
+ const {data}=await supabase!.auth.getSession();if(!alive)return;
+ if(!data.session||typeof d.recipient_id==='string'&&d.recipient_id!==data.session.user.id){return;}
+ const id=typeof d.notice_id==='string'&&/^[0-9a-f-]{36}$/i.test(d.notice_id)?d.notice_id:undefined;
+ if(id&&d.event_kind==='friend_request'&&['kr_friend_accept','kr_friend_reject'].includes(response.actionIdentifier)){
+ const r=await supabase!.rpc('kr_notice_friend_reply',{item:id,accept_value:response.actionIdentifier==='kr_friend_accept'});
+ if(alive)fn.current();if(r.error)throw r.error;
+ }else if(alive)fn.current(id);
+ }catch{if(alive)fn.current();}finally{void Notifications.clearLastNotificationResponseAsync().catch(()=>{});}
+ };
+ const sub=Notifications.addNotificationResponseReceivedListener(v=>void handle(v));void Notifications.getLastNotificationResponseAsync().then(v=>handle(v)).catch(()=>{});return()=>{alive=false;sub.remove();};},[]);
+}
+
 async function testLocalNotification(){
  if(Platform.OS!=='android')throw Error('platform');
  const settings=await notifee.getNotificationSettings();if(settings.authorizationStatus<AuthorizationStatus.AUTHORIZED)throw Error('permission');
