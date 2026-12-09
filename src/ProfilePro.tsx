@@ -36,6 +36,7 @@ export function ProfileMedia({id,kind,enabled,c,revision=0}:{id:string;kind:'ava
 }
 export type ProfileArea='appearance'|'privacy'|'people'|'blocked'|'verification';
 export function ProfilePro({uid,colors:c,area='appearance',initialSection,onOpenChat}:{uid:string;colors:Colors;area?:ProfileArea;initialSection?:Section;onOpenChat?:(id:string)=>void}){
+ const privacySelected=useRef(false);
  const [extra,setExtra]=useState<Extra>(initial),[draft,setDraft]=useState<Extra>(initial),[stats,setStats]=useState<Stats>(counts),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0),[section,setSection]=useState<Section>(initialSection||(area==='blocked'?'blocked':'friends')),[query,setQuery]=useState(''),[rows,setRows]=useState<Person[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[reason,setReason]=useState(''),[queue,setQueue]=useState<Review[]>([]),[reviewOpen,setReviewOpen]=useState(false),[sectionsOpen,setSectionsOpen]=useState(false),[selected,setSelected]=useState<string|null>(null);
  const badges=useBadges('profile',rows.map(p=>p.id),uid);
  const avatarKey=rows.filter(p=>p.avatar&&!p.blocked).map(p=>p.id).sort().join(','),[peopleAvatars,setPeopleAvatars]=useState<{key:string;uid:string;map:Record<string,string>}|null>(null);
@@ -48,7 +49,7 @@ export function ProfilePro({uid,colors:c,area='appearance',initialSection,onOpen
  useEffect(()=>{void run(async()=>{if(area==='people'||area==='blocked')await Promise.all([refresh(),list(initialSection||(area==='blocked'?'blocked':'friends'))]);else await refresh();});},[uid]);
  async function list(next:Section=section,offset=0){if(!client)return;if(next==='search'&&!validSearch(query)){setRows([]);setMore(false);setPage(0);return;}const {data,error:e}=await client.rpc('kr_people',{section:next,query:query.trim(),page_offset:offset});if(e)throw e;if(!active.current)return;const items=(data||[]) as Person[];setRows(prev=>offset?Array.from(new Map(prev.concat(items).map(item=>[item.id,item])).values()):items);setPage(offset);setMore(items.length===30);}
  const changeSection=(next:Section)=>{setSection(next);setSelected(null);setSectionsOpen(false);setRows([]);setMore(false);setPage(0);void run(()=>list(next));};
- const save=()=>void run(async()=>{if(!client||!validStatus(draft.status))return;const {error:e}=await client.from('kr_profiles').update({status:draft.status.trim(),discoverable:draft.discoverable}).eq('id',uid);if(e)throw e;if(draft.visibility==='members'||draft.visibility==='private'){const r=await client.rpc('kr_profile_privacy_set',{mode_value:draft.visibility==='members'?'open':'closed'});if(r.error)throw r.error;}await refresh();await list();});
+ const save=()=>void run(async()=>{if(!client||!validStatus(draft.status))return;const {error:e}=await client.from('kr_profiles').update({status:draft.status.trim(),discoverable:draft.discoverable}).eq('id',uid);if(e)throw e;if(privacySelected.current&&(draft.visibility==='members'||draft.visibility==='private')){const r=await client.rpc('kr_profile_privacy_set',{mode_value:draft.visibility==='members'?'open':'closed'});if(r.error)throw r.error;privacySelected.current=false;}await refresh();await list();});
  const upload=(kind:'avatar'|'cover')=>void run(async()=>{if(!client)return;
   const picked=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:kind==='avatar'?[1,1]:[3,1],quality:1,exif:false});
   if(picked.canceled)return;const a=picked.assets[0];if(!a)return;
@@ -79,7 +80,7 @@ export function ProfilePro({uid,colors:c,area='appearance',initialSection,onOpen
  </>}
  {area==='privacy'&&<>
  {input('Личный статус',draft.status,v=>setDraft(p=>({...p,status:v})),100)}
- <CategoryGroup c={c} title="Видимость профиля (закрытый оставляет имя и фото)">{(['members','private'] as const).map((v,i)=><CategoryRow key={v} c={c} icon="shield" label={visibilityNames[v]} selected={draft.visibility===v} disabled={busy} last={i===1} onPress={()=>setDraft(p=>({...p,visibility:v}))}/>)}</CategoryGroup>
+ <CategoryGroup c={c} title="Видимость профиля (закрытый оставляет имя и фото)">{(['members','private'] as const).map((v,i)=><CategoryRow key={v} c={c} icon="shield" label={visibilityNames[v]} selected={draft.visibility===v} disabled={busy} last={i===1} onPress={()=>{privacySelected.current=true;setDraft(p=>({...p,visibility:v}));}}/>)}</CategoryGroup>
  <CategoryGroup c={c} title="Поиск"><CategoryRow c={c} icon="search" label="Показывать меня в поиске" value={draft.discoverable?'Вкл.':'Выкл.'} selected={draft.discoverable} disabled={busy} last onPress={()=>setDraft(p=>({...p,discoverable:!p.discoverable}))}/></CategoryGroup>
  {text('Скрытый профиль не участвует в поиске. Для режима «Только друзья» в поиске видны лишь имя, ник и значок.',true)}
  {button('Сохранить настройки',save,true,!validStatus(draft.status))}
