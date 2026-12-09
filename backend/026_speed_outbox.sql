@@ -8,11 +8,11 @@ create table if not exists public.kr_chat_send_receipts(
 alter table public.kr_chat_send_receipts enable row level security;
 revoke all on public.kr_chat_send_receipts from public,anon,authenticated;
 create index if not exists kr_chat_send_receipts_age on public.kr_chat_send_receipts(sender,created_at);
-create or replace function public.kr_chat_send_once(cid uuid,content text,reply uuid,request_id uuid)
+create or replace function public.kr_chat_send_once(cid uuid,content text,reply uuid,request_id uuid,sender_id uuid)
 returns uuid language plpgsql security definer set search_path='' as $$
 declare me uuid:=public.kr_active_uid(); receipt public.kr_chat_send_receipts%rowtype; mid uuid;
 begin
- if me is null or request_id is null or cid is null then raise exception 'Недоступно' using errcode='42501';end if;
+ if me is null or me is distinct from sender_id or request_id is null or cid is null then raise exception 'Недоступно' using errcode='42501';end if;
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(me::text||':retry:'||request_id::text,0));
  select r.* into receipt from public.kr_chat_send_receipts r where r.sender=me and r.request_id=kr_chat_send_once.request_id;
  if found then
@@ -24,6 +24,6 @@ begin
  delete from public.kr_chat_send_receipts where sender=me and created_at<now()-interval '7 days';
  return mid;
 end $$;
-revoke all on function public.kr_chat_send_once(uuid,text,uuid,uuid) from public,anon,authenticated;
-grant execute on function public.kr_chat_send_once(uuid,text,uuid,uuid) to authenticated;
+revoke all on function public.kr_chat_send_once(uuid,text,uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.kr_chat_send_once(uuid,text,uuid,uuid,uuid) to authenticated;
 commit;
