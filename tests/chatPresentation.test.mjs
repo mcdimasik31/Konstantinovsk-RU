@@ -6,6 +6,7 @@ const a={...p,messageId:'server',acceptedAt:20};
 test('accepted message bridges queue and confirmed history without duplicates',()=>{
  assert.deepEqual(visibleOutgoing([p],[a],'a',new Set(),25),[a]);
  assert.deepEqual(visibleOutgoing([],[a],'a',new Set(['server']),25),[]);
+ assert.deepEqual(visibleOutgoing([p],[a],'a',new Set(['server']),25),[]);
  assert.deepEqual(visibleOutgoing([],[a],'b',new Set(),25),[]);
  assert.deepEqual(visibleOutgoing([],[a],'a',new Set(),30021),[]);
 });
