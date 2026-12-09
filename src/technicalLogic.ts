@@ -1,4 +1,4 @@
-export const APP_VERSION='0.9.25';
+export const APP_VERSION='0.9.26';
 export const badgeCount=(n:number)=>n>99?'99+':n>0?String(n):'';
 export function newerVersion(remote:unknown,local=APP_VERSION):boolean{
  if(typeof remote!=='string'||!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(remote)||!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(local))return false;
@@ -13,3 +13,5 @@ export function isNetworkError(e:unknown):boolean{
 
 // Preserve references when an RPC returns the same JSON snapshot.
 export function stableSnapshot<T>(previous:T,next:T):T{return previous===next||JSON.stringify(previous)===JSON.stringify(next)?previous:next;}
+
+export function trustedApkLink(url:unknown):url is string{return typeof url==='string'&&url.length<=500&&/^https:\/\/github\.com\/mcdimasik31\/Konstantinovsk-RU\/releases\/download\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.apk$/.test(url);}
