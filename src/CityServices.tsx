@@ -26,7 +26,7 @@ export const cityCategories:[...{key:CityCategory|'communities';symbol:string;na
 const bucket='kr-city-media';
 function Photo({entry,c,revision}:{entry:Entry;c:Colors;revision:number}){
  const [url,setUrl]=useState(''),[viewer,setViewer]=useState(false);
- useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const signed=await mediaUrl(bucket,cityMediaKey(entry.author_id,entry.id),revision>0);if(alive)setUrl(signed);};void load().catch(()=>{});const timer=setInterval(()=>void load().catch(()=>{}),45000);return()=>{alive=false;clearInterval(timer);};},[entry.id,entry.author_id,revision]);
+ useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const signed=await mediaUrl(bucket,cityMediaKey(entry.author_id,entry.id),revision>0);if(alive)setUrl(signed);};void load().catch(()=>{});const timer=setInterval(()=>{if(AppState.currentState==='active')void load().catch(()=>{});},45000);return()=>{alive=false;clearInterval(timer);};},[entry.id,entry.author_id,revision]);
  return url?<><Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><ExpoImage source={{uri:url}} cachePolicy="memory" contentFit="contain" recyclingKey={url} onError={()=>setUrl('')} style={[s.photo,{backgroundColor:c.line}]}/></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></>:null;
 }
 export function CityServices({category,colors:c,onProfile,onChat}:{category:CityCategory;colors:Colors;onProfile:()=>void;onChat?:(id:string)=>void}){
