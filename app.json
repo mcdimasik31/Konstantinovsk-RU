@@ -2,9 +2,9 @@
   "expo": {
     "name": "КОНСТАНТИНОВСК.RU",
     "slug": "konstantinovsk-ru",
-    "version": "0.9.26",
+    "version": "0.9.27",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icon-polished.png",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "ru.konstantinovsk.social",
@@ -46,7 +46,7 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/icon.png",
+          "image": "./assets/splash-transparent.png",
           "imageWidth": 180,
           "backgroundColor": "#090909"
         }
@@ -158,6 +158,15 @@
             "video"
           ],
           "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
         }
       ]
     ],
