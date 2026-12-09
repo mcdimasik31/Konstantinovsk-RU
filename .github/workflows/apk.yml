@@ -1,7 +1,7 @@
 name: Тестовая сборка APK
 on:
   push:
-    branches: [main, testing-pro-0.9.22, chat-experience-0.9.23, social-design-0.9.24, experience-0.9.25]
+    branches: [main, testing-pro-0.9.22, chat-experience-0.9.23, social-design-0.9.24, experience-0.9.25, release-pro-0.9.26]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     uses: ./.github/workflows/sql.yml
   build:
     needs: sql
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/testing-pro-0.9.22' || github.ref == 'refs/heads/chat-experience-0.9.23' || github.ref == 'refs/heads/social-design-0.9.24' || github.ref == 'refs/heads/experience-0.9.25'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/testing-pro-0.9.22' || github.ref == 'refs/heads/chat-experience-0.9.23' || github.ref == 'refs/heads/social-design-0.9.24' || github.ref == 'refs/heads/experience-0.9.25' || github.ref == 'refs/heads/release-pro-0.9.26'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -69,7 +69,7 @@ jobs:
               print('Конфигурация Firebase Android подготовлена.')
           PY
       - name: Освобождение места для тестового Android APK
-        if: github.ref == 'refs/heads/chat-experience-0.9.23' || github.ref == 'refs/heads/social-design-0.9.24' || github.ref == 'refs/heads/experience-0.9.25'
+        if: github.ref == 'refs/heads/chat-experience-0.9.23' || github.ref == 'refs/heads/social-design-0.9.24' || github.ref == 'refs/heads/experience-0.9.25' || github.ref == 'refs/heads/release-pro-0.9.26'
         shell: bash
         run: |
           df -h "$GITHUB_WORKSPACE"
@@ -111,7 +111,7 @@ jobs:
           cd android
           # Test build targets physical ARM64 phones; other branches remain universal.
           gradle_args=(--no-daemon --stacktrace --console=plain)
-          if [[ "$GITHUB_REF" == 'refs/heads/chat-experience-0.9.23' || "$GITHUB_REF" == 'refs/heads/social-design-0.9.24' || "$GITHUB_REF" == 'refs/heads/experience-0.9.25' ]]; then
+          if [[ "$GITHUB_REF" == 'refs/heads/chat-experience-0.9.23' || "$GITHUB_REF" == 'refs/heads/social-design-0.9.24' || "$GITHUB_REF" == 'refs/heads/experience-0.9.25' || "$GITHUB_REF" == 'refs/heads/release-pro-0.9.26' ]]; then
             gradle_args+=(-PreactNativeArchitectures=arm64-v8a --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8')
           fi
           df -h .
@@ -142,7 +142,7 @@ jobs:
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
       - name: Проверка содержимого APK ARM64
-        if: github.ref == 'refs/heads/chat-experience-0.9.23' || github.ref == 'refs/heads/social-design-0.9.24' || github.ref == 'refs/heads/experience-0.9.25'
+        if: github.ref == 'refs/heads/chat-experience-0.9.23' || github.ref == 'refs/heads/social-design-0.9.24' || github.ref == 'refs/heads/experience-0.9.25' || github.ref == 'refs/heads/release-pro-0.9.26'
         run: |
           python3 - <<'PY'
           import pathlib, zipfile
@@ -168,7 +168,7 @@ jobs:
             else
               echo '- Firebase Android: не подключён; доступны внутренние уведомления.'
             fi
-            if [[ "$GITHUB_REF" == 'refs/heads/chat-experience-0.9.23' || "$GITHUB_REF" == 'refs/heads/social-design-0.9.24' || "$GITHUB_REF" == 'refs/heads/experience-0.9.25' ]]; then
+            if [[ "$GITHUB_REF" == 'refs/heads/chat-experience-0.9.23' || "$GITHUB_REF" == 'refs/heads/social-design-0.9.24' || "$GITHUB_REF" == 'refs/heads/experience-0.9.25' || "$GITHUB_REF" == 'refs/heads/release-pro-0.9.26' ]]; then
               echo '- Тестовая архитектура: arm64-v8a (64-битные ARM-смартфоны).'
             fi
             echo '- Подпись APK: проверена постоянным сертификатом.'
