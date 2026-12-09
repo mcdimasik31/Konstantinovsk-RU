@@ -53,7 +53,8 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  },[]);
  const uid=session?.user.id;
  const offline=useOffline(),profileReady=!!uid&&profileUid===uid;
- const shownProfile=profileReady?profile:cachedOwn?.uid===uid?cachedOwn.profile:blank;
+ const shownProfile=profileReady?profile:cachedOwn&&cachedOwn.uid===uid?cachedOwn.profile:blank;
+ const cacheRead=useRef(0);
  const role=useStaff(uid,visible),[share,setShare]=useState(false);
  useEffect(()=>setShare(false),[uid]);
  useEffect(()=>{if(visible)onPageChange();},[page,visible]);
@@ -62,8 +63,8 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  useEffect(()=>{if(!supabase||!uid||!visible||page!=='root')return;let alive=true;Promise.resolve(supabase.from('kr_profiles').select('avatar,cover,verified,status').eq('id',uid).maybeSingle()).then(({data,error})=>{if(alive){setAvatar(!error&&!!data?.avatar);setCover(!error&&!!data?.cover);setStatus(!error?data?.status||'':'');setVerified(!error&&!!data?.verified);}}).catch(()=>{if(alive){setAvatar(false);setCover(false);setVerified(false);}});void supabase.rpc('kr_profile_stats').then(({data,error})=>{if(alive&&!error&&data)setCounts(data as typeof counts);});return()=>{alive=false;};},[uid,visible,page]);
  const back=()=>{if(busy)return;setPage('root');setPassword('');setShow(false);setMessage('');if(page==='edit'){setProfile(savedProfile.current);setEditing(!savedProfile.current.username);}};
  useEffect(()=>{if(!visible||page==='root')return;const sub=BackHandler.addEventListener('hardwareBackPress',()=>{back();return true;});return()=>sub.remove();},[visible,page,busy]);
- useEffect(()=>{setProfile(blank);setEditing(false);setProfileUid(null);setCachedOwn(null);if(!uid)return;let alive=true;void loadOwnProfile(uid).then(p=>{if(alive&&p)setCachedOwn({uid,profile:p});});return()=>{alive=false;};},[uid]);
- useEffect(()=>{if(!supabase||!uid||offline)return;let alive=true;void Promise.resolve(supabase.from('kr_profiles').select('display_name,username,bio').eq('id',uid).maybeSingle()).then(({data,error})=>{if(!alive)return;if(error){if(!isNetworkError(error)){setCachedOwn(null);setProfileUid(null);void clearOwnProfile(uid).catch(()=>{});}setMessage(explain(error));return;}if(data){setProfile(data);savedProfile.current=data;void saveOwnProfile(uid,data).catch(()=>{});}else{setCachedOwn(null);void clearOwnProfile(uid).catch(()=>{});setEditing(true);}setProfileUid(uid);}).catch(e=>{if(alive)setMessage(explain(e));});return()=>{alive=false;};},[uid,offline]);
+ useEffect(()=>{setProfile(blank);setEditing(false);setProfileUid(null);setCachedOwn(null);const ticket=++cacheRead.current;if(!uid)return;let alive=true;void loadOwnProfile(uid).then(p=>{if(alive&&ticket===cacheRead.current&&p)setCachedOwn({uid,profile:p});});return()=>{alive=false;};},[uid]);
+ useEffect(()=>{if(!supabase||!uid||offline||profileReady)return;let alive=true;void Promise.resolve(supabase.from('kr_profiles').select('display_name,username,bio').eq('id',uid).maybeSingle()).then(({data,error})=>{if(!alive)return;if(error){if(!isNetworkError(error)){cacheRead.current++;setCachedOwn(null);setProfileUid(null);void clearOwnProfile(uid).catch(()=>{});}setMessage(explain(error));return;}cacheRead.current++;if(data){setProfile(data);savedProfile.current=data;void saveOwnProfile(uid,data).catch(()=>{});}else{setCachedOwn(null);void clearOwnProfile(uid).catch(()=>{});setEditing(true);}setProfileUid(uid);}).catch(e=>{if(alive)setMessage(explain(e));});return()=>{alive=false;};},[uid,offline]);
  const switchMode=(next:Mode)=>{setMode(next);setPassword('');setCode('');setShow(false);setMessage('');};
  const perform=async(fn:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(explain(e));}finally{lock.current=false;setBusy(false);}};
  const submit=()=>perform(async()=>{
