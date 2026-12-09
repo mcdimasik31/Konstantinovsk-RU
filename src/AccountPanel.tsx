@@ -9,6 +9,7 @@ import type {Session} from '@supabase/supabase-js';
 import {supabase,checkAuthConnection} from './backend';
 import {explainAuth as explain} from './authErrors';
 import { PushPreferences,disableDevicePush } from './push';
+import {BackButton} from './BackButton';
 import {clearEventReminders} from './eventReminders';
 import {AccountSecurity} from './ControlUI';
 import { AdminPro } from './AdminPro';
@@ -91,7 +92,7 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  <AdminPro key={uid} uid={uid} colors={c}/>
  <CategoryGroup c={c}><CategoryRow c={c} icon="logout" label="Выйти из аккаунта" last danger navigate={false} disabled={busy} onPress={logout}/></CategoryGroup>
  </>:<>
- {button('Профиль',back)}<Text accessibilityRole="header" style={{fontSize:26,fontWeight:'800',color:c.text}}>{pageTitles[page]}</Text>
+ <BackButton c={c} onPress={back} label="Назад в профиль"/><Text accessibilityRole="header" style={{fontSize:26,fontWeight:'800',color:c.text}}>{pageTitles[page]}</Text>
  {page==='edit'&&editForm}
  {(['appearance','privacy','people','blocked','verification'] as Page[]).includes(page)&&<View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}><ProfilePro key={uid+page+(page==='people'?incomingRequest:0)} uid={uid} colors={c} area={page as ProfileArea} onOpenChat={onOpenChat} initialSection={page==='people'&&incomingRequest?'incoming':undefined}/></View>}
  {page==='security'&&<View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}>{text('Изменение пароля')}{input('Новый пароль (от 10 символов)',password,setPassword,{secureTextEntry:!show,autoCapitalize:'none',autoCorrect:false,maxLength:128})}{button(show?'Скрыть пароль':'Показать пароль',()=>setShow(v=>!v))}{button('Сохранить новый пароль',()=>void perform(async()=>{if(!supabase||!validPassword(password))return;const {error}=await supabase.auth.updateUser({password});if(error)throw error;setPassword('');setShow(false);setMessage('Пароль изменён.');}),true,!validPassword(password))}{text('Если сервер требует повторной авторизации, выйдите и воспользуйтесь восстановлением пароля.',true)}</View>}
