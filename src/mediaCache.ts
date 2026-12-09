@@ -15,7 +15,7 @@ export async function mediaUrls(bucket:string,paths:string[],force=false):Promis
  if(owner!==uid)return {};
  const token=epoch,unique=Array.from(new Set(paths.filter(Boolean))).slice(0,100),now=Date.now();
  for(const [k,v] of cache)if(v.until<=now)cache.delete(k);
- const missing=unique.filter(p=>!pending.has(key(bucket,p))&&(force||!(cache.get(key(bucket,p))?.until!>now)));
+ const missing=unique.filter(p=>!pending.has(key(bucket,p))&&(force||!((cache.get(key(bucket,p))?.until??0)>now)));
  if(missing.length){
  const promise=(async()=>{try{const {data,error}=await client.storage.from(bucket).createSignedUrls(missing,60);if(error||token!==epoch)return {} as Record<string,string>;
  return Object.fromEntries((data||[]).filter(v=>v.path&&!v.error&&v.signedUrl).map(v=>[v.path!,v.signedUrl!])) as Record<string,string>;
@@ -27,8 +27,8 @@ export async function mediaUrls(bucket:string,paths:string[],force=false):Promis
 }
 export async function mediaUrl(bucket:string,path:string,force=false){return (await mediaUrls(bucket,[path],force))[path]||'';}
 export async function warmImages(bucket:string,paths:string[]){
- const token=epoch,rows=await mediaUrls(bucket,paths.slice(0,8));
+ const token=epoch,rows=await mediaUrls(bucket,paths.slice(0,20));
  if(token!==epoch)return;
- const urls=Object.values(rows).filter(Boolean);
+ const urls=paths.slice(0,8).map(p=>rows[p]).filter(Boolean);
  if(urls.length)await Image.prefetch(urls,{cachePolicy:'memory'}).catch(()=>false);
 }
