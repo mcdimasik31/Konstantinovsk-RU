@@ -11,6 +11,7 @@ import {useVideoPlayer,VideoView} from 'expo-video';
 import {decode} from 'base64-arraybuffer';
 import {supabase} from './backend';
 import {isNetworkError} from './technicalLogic';
+import {useAppDialog} from './AppDialog';
 import {FilterStrip} from './CategoryUI';
 import {ContextActions,CompactAction,PhotoViewer,tactile,Sheet} from './ExperienceUI';
 import type {MenuAction} from './ExperienceUI';
@@ -44,6 +45,7 @@ export function Attachment({entry,c}:{entry:Pick<Entry,'media'|'media_key'>;c:Co
  <Pressable onPress={()=>url?setUrl(''):void load()} disabled={loading} style={[s.button,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'600'}}>{loading?'Загрузка…':url?'Закрыть вложение':error?'Повторить загрузку':entry.media==='image'?'Открыть фотографию':'Смотреть видео'}</Text></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></View>;
 }
 export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRequest,onRefreshDone,onProfile}:{colors:Colors;visible:boolean;composeRequest:number;searchRequest:number;refreshRequest:number;onRefreshDone:()=>void;onProfile:()=>void}){
+ const alert=useAppDialog();
  const client=supabase;
  const offline=useOffline();
  const offlineRef=useRef(offline);offlineRef.current=offline;
@@ -79,7 +81,7 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRe
  });
  async function action(p:Entry,operation:string,value=''){if(!client)return;const {error:e}=await client.rpc('kr_post_action',{pid:p.id,operation,value});if(e)throw e;await load();}
  const act=(p:Entry,operation:string,value='')=>void run(()=>action(p,operation,value));
- const remove=(p:Entry)=>Alert.alert('Удаление','Удалить публикацию?',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:()=>void run(async()=>{if(!client)return;const {error:e}=await client.rpc('kr_post_delete',{pid:p.id});if(e)throw e;if(p.media_key)await client.storage.from(bucket).remove([p.media_key,...[1,2,3,4].map(n=>p.author_id+'/'+p.id+'/gallery-'+n+'.jpg')]);await load();})}]);
+ const remove=(p:Entry)=>alert('Удаление','Удалить публикацию?',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:()=>void run(async()=>{if(!client)return;const {error:e}=await client.rpc('kr_post_delete',{pid:p.id});if(e)throw e;if(p.media_key)await client.storage.from(bucket).remove([p.media_key,...[1,2,3,4].map(n=>p.author_id+'/'+p.id+'/gallery-'+n+'.jpg')]);await load();})}]);
  async function loadComments(p:Entry,start=0){if(!client)return;const token=epoch.current;const {data,error:e}=await client.rpc('kr_post_comments',{pid:p.id,page_offset:start});if(e)throw e;if(token!==epoch.current)return;const items=(data||[]) as Comment[];setComments(prev=>start?Array.from(new Map(prev.concat(items).map(x=>[x.id,x])).values()):items);setCommentOffset(start);setCommentMore(items.length===30);}
  const openComments=(p:Entry)=>{setCommentPost(p);setComments([]);setComment('');setCommentMore(false);void run(()=>loadComments(p));};
  const boxStyle=[s.card,{backgroundColor:c.card,borderColor:c.line}];
@@ -127,7 +129,7 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRe
  {comments.map(v=><View key={v.id} style={boxStyle}>{text(v.author_name,true)}{text(v.body)}{(v.author_id===uid||commentPost?.author_id===uid)&&button('Удалить',()=>void run(async()=>{if(!client||!commentPost)return;const {error:e}=await client.rpc('kr_comment_delete',{cid:v.id});if(e)throw e;await loadComments(commentPost);await load();}))}</View>)}
  {commentMore&&button('Ещё комментарии',()=>void run(async()=>{if(commentPost)await loadComments(commentPost,commentOffset+30);}))}
  {!!error&&text(error,true)}</ScrollView></SafeAreaView></Modal>
- <Modal visible={!!report} animationType="slide" onRequestClose={()=>{if(!busy)setReport(null);}}><View style={[s.modal,{backgroundColor:c.bg,padding:20,gap:12}]}>{text('Причина жалобы')}{input('Опишите нарушение',reason,setReason,500,true)}{button('Отправить жалобу',()=>void run(async()=>{if(!client||!report)return;const {error:e}=await client.rpc('kr_post_action',{pid:report.id,operation:'report',value:reason});if(e)throw e;setReport(null);Alert.alert('Жалоба принята');}),true,reason.trim().length<5)}{!!error&&text(error,true)}{button('Отмена',()=>setReport(null))}</View></Modal>
+ <Modal visible={!!report} animationType="slide" onRequestClose={()=>{if(!busy)setReport(null);}}><View style={[s.modal,{backgroundColor:c.bg,padding:20,gap:12}]}>{text('Причина жалобы')}{input('Опишите нарушение',reason,setReason,500,true)}{button('Отправить жалобу',()=>void run(async()=>{if(!client||!report)return;const {error:e}=await client.rpc('kr_post_action',{pid:report.id,operation:'report',value:reason});if(e)throw e;setReport(null);alert('Жалоба принята');}),true,reason.trim().length<5)}{!!error&&text(error,true)}{button('Отмена',()=>setReport(null))}</View></Modal>
  </View>;
 }
 const s=StyleSheet.create({card:{borderWidth:1,borderRadius:26,padding:16,gap:12},row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7},button:{minHeight:44,borderWidth:1,borderRadius:16,paddingHorizontal:12,paddingVertical:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:22,padding:14,fontSize:16},media:{width:'100%',height:260,borderRadius:24,backgroundColor:'#151515'},modal:{flex:1,paddingTop:36}});
