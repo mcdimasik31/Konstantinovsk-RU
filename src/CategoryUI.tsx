@@ -1,5 +1,6 @@
 import React from 'react';
-import {Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {ScrollView,StyleSheet} from 'react-native';
+import {Pressable,View} from './SurfaceUI';
 import {SquircleBackground} from './Squircle';
 import {Text} from './Typography';
 import {Icon} from './Icons';

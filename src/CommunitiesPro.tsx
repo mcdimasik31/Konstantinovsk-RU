@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,BackHandler,Image,Pressable,View,StyleSheet,ScrollView} from 'react-native';
+import {ActivityIndicator,Alert,BackHandler,Image,StyleSheet,ScrollView} from 'react-native';
+import {Pressable,View} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';

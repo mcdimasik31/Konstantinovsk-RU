@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {AppState,Animated,BackHandler,Image,Linking,Modal,Pressable,RefreshControl,ScrollView,StatusBar,StyleSheet,useColorScheme,View} from 'react-native';
+import {AppState,Animated,BackHandler,Image,Linking,Modal,RefreshControl,ScrollView,StatusBar,StyleSheet,useColorScheme} from 'react-native';
+import {Pressable,View} from './src/SurfaceUI';
 import {Text} from './src/Typography';
 import {DeviceLockGate} from './src/DeviceLock';
 import {startOutbox} from './src/textOutbox';

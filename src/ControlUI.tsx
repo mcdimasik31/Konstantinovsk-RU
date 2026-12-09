@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,AppState,View} from 'react-native';
+import {ActivityIndicator,Alert,AppState} from 'react-native';
+import {View} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import {supabase} from './backend';
 import {ProButton} from './DesignUI';

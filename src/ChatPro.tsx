@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,AppState,FlatList,Modal,PanResponder,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {ActivityIndicator,Alert,AppState,FlatList,Modal,PanResponder,ScrollView,StyleSheet} from 'react-native';
+import {Pressable,View} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import {Image as ExpoImage} from 'expo-image';
 import {stableSnapshot} from './technicalLogic';

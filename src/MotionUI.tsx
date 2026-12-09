@@ -3,11 +3,13 @@ import {Pressable,StyleSheet,View} from 'react-native';
 import type {PressableProps,ViewStyle,StyleProp} from 'react-native';
 import Animated,{useAnimatedStyle,useSharedValue,withTiming,withSpring,interpolateColor,ReduceMotion,cancelAnimation} from 'react-native-reanimated';
 import {motion} from './motionLogic';
+import {surfacePaint,surfaceStyle} from './SurfaceUI';
+import {SquircleBackground} from './Squircle';
 const AnimatedPressable=Animated.createAnimatedComponent(Pressable);
 export function MotionPress({style,onPressIn,onPressOut,disabled,children,...rest}:Omit<PressableProps,'style'|'children'>&{style?:StyleProp<ViewStyle>;children:React.ReactNode}){
- const scale=useSharedValue(1),animated=useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));
+ const paint=surfacePaint(style),scale=useSharedValue(1),animated=useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));
  useEffect(()=>{if(disabled){cancelAnimation(scale);scale.value=1;}return()=>cancelAnimation(scale);},[disabled,scale]);
- return <AnimatedPressable {...rest} disabled={disabled} onPressIn={e=>{scale.value=withTiming(motion.press,{duration:55,reduceMotion:ReduceMotion.System});onPressIn?.(e);}} onPressOut={e=>{scale.value=withSpring(1,{...motion.spring,reduceMotion:ReduceMotion.System});onPressOut?.(e);}} style={[style,animated]}>{children}</AnimatedPressable>;
+ return <AnimatedPressable {...rest} disabled={disabled} onPressIn={e=>{scale.value=withTiming(motion.press,{duration:55,reduceMotion:ReduceMotion.System});onPressIn?.(e);}} onPressOut={e=>{scale.value=withSpring(1,{...motion.spring,reduceMotion:ReduceMotion.System});onPressOut?.(e);}} style={[surfaceStyle(style,paint),animated]}>{paint&&<SquircleBackground {...paint}/>}{children}</AnimatedPressable>;
 }
 export function MotionPanel({children,style,revision,enabled=true,distance=8}:{children:React.ReactNode;style?:StyleProp<ViewStyle>;revision?:string|number;enabled?:boolean;distance?:number}){
  const p=useSharedValue(1);

@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import React,{useEffect,useRef,useState} from 'react';
-import {AppState,Linking,Share,View,ScrollView,Pressable,StyleSheet,ActivityIndicator} from 'react-native';
+import {AppState,Linking,Share,ScrollView,StyleSheet,ActivityIndicator} from 'react-native';
+import {View,Pressable} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import Svg,{Path,Defs,LinearGradient,Stop} from 'react-native-svg';
 import QRCode from 'react-native-qrcode-svg';

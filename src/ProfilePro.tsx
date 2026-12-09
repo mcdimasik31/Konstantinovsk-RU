@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,AppState,Image,Modal,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {ActivityIndicator,Alert,AppState,Image,Modal,ScrollView,StyleSheet} from 'react-native';
+import {Pressable,View} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import {Image as ExpoImage} from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';

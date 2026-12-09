@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Alert,AppState,ScrollView,View} from 'react-native';
+import {Alert,AppState,ScrollView} from 'react-native';
+import {View} from './SurfaceUI';
 import {SquircleBackground} from './Squircle';
 import {Text} from './Typography';
 import {supabase} from './backend';

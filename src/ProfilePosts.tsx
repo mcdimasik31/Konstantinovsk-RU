@@ -1,5 +1,6 @@
 import React,{useEffect,useId,useRef,useState} from 'react';
-import {AppState,ActivityIndicator,Pressable,View} from 'react-native';
+import {AppState,ActivityIndicator} from 'react-native';
+import {Pressable,View} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import {supabase} from './backend';
 import {useOffline} from './networkStore';

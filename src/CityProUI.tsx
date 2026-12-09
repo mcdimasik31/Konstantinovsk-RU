@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Alert,AppState,ActivityIndicator,Image,Linking,Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {Alert,AppState,ActivityIndicator,Image,Linking,ScrollView,StyleSheet} from 'react-native';
+import {Pressable,View} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import {supabase} from './backend';
 import type {Colors} from './designTheme';
