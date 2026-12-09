@@ -1,6 +1,6 @@
 {
   "name": "konstantinovsk-ru",
-  "version": "0.9.26",
+  "version": "0.9.27",
   "private": true,
   "main": "index.ts",
   "engines": {
@@ -13,7 +13,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "export:android": "expo export --platform android",
     "check:expo-deps": "node scripts/check-expo-deps.cjs",
-    "postinstall": "node scripts/patch-phosphor.cjs && node scripts/patch-webrtc.cjs",
+    "postinstall": "node scripts/patch-phosphor.cjs && node scripts/patch-webrtc.cjs && node scripts/prepare-brand.cjs",
     "test:ui": "jest --runInBand",
     "lint": "eslint src/cityProLogic.ts src/chatLogic.ts src/technicalLogic.ts --max-warnings=0",
     "format:check": "prettier --check jest.config.cjs .prettierrc.json",
@@ -81,7 +81,8 @@
     "expo-media-library": "~55.0.21",
     "expo-print": "~55.0.19",
     "expo-clipboard": "~55.0.17",
-    "expo-intent-launcher": "~55.0.16"
+    "expo-intent-launcher": "~55.0.16",
+    "expo-build-properties": "~55.0.18"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",
@@ -92,7 +93,8 @@
     "react-test-renderer": "19.2.0",
     "eslint": "^9.39.0",
     "eslint-config-expo": "~55.0.0",
-    "prettier": "^3.7.4"
+    "prettier": "^3.7.4",
+    "pngjs": "7.0.0"
   },
   "overrides": {
     "expo-asset": "~55.0.20",
