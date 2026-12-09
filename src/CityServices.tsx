@@ -103,4 +103,4 @@ function CitySession({uid,category,c,onChat}:{uid:string;category:CityCategory;c
  <Sheet c={c} title="Верификация организации" open={!!verifyId} onClose={()=>setVerifyId(null)}>{verifyId&&<EntityVerification key={verifyId} c={c} kind="city" id={verifyId}/>}</Sheet>
  </View>;
 }
-const s=StyleSheet.create({row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},card:{borderWidth:1,borderRadius:26,padding:16,gap:12},button:{minHeight:44,borderWidth:1,borderRadius:16,padding:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:22,padding:14,fontSize:16},photo:{width:'100%',height:230,borderRadius:24}});
+const s=StyleSheet.create({row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},card:{borderWidth:1,borderRadius:30,borderCurve:'continuous',elevation:2,padding:16,gap:12},button:{minHeight:44,borderWidth:1,borderRadius:16,padding:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:24,borderCurve:'continuous',padding:14,fontSize:16},photo:{width:'100%',height:230,borderRadius:24}});
