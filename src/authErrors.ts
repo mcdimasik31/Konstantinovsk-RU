@@ -25,7 +25,8 @@ export function explainAuth(error:unknown):string {
  '42P01':'Не установлена необходимая миграция базы данных.'
  };
  let detail='';
- if(known[code])detail=known[code];
+ if(code==='P0001'&&message==='Имя и @адрес можно менять раз в 7 дней')detail=message;
+ else if(known[code])detail=known[code];
  else if(/error sending (confirmation|recovery|verification|magic link|email)|smtp|gomail|mailer/i.test(message))detail='Сервер не смог отправить письмо. Проверьте SMTP и Auth Logs в Supabase.';
  else if(/database error|error saving new user/i.test(message))detail='Сервер не смог сохранить аккаунт. Проверьте Auth Logs и Postgres Logs.';
  else if(status===401||status===403)detail='Сервер отклонил доступ. Проверьте адрес проекта и публичный API-ключ.';
