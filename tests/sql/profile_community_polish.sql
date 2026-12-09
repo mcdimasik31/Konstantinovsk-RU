@@ -1,0 +1,34 @@
+\set ON_ERROR_STOP on
+begin;
+insert into auth.users(id) values ('00000000-0000-0000-0000-000000000901'),('00000000-0000-0000-0000-000000000902'),('00000000-0000-0000-0000-000000000903');
+insert into public.kr_roles(user_id,role) values('00000000-0000-0000-0000-000000000901','admin');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000901',true);
+insert into public.kr_profiles(id,display_name,username,discoverable) values(auth.uid(),'Owner','owner901',true);
+select set_config('test.community',public.kr_c_create_auto('Group auto','Description','group','open')::text,true);
+do $$ begin if not exists(select 1 from public.kr_c_page(current_setting('test.community')::uuid) where slug ~ '^ksp-[0-9]{1,10}$') then raise exception 'automatic address missing';end if;end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000902',true);
+insert into public.kr_profiles(id,display_name,username,discoverable,bio,avatar,cover) values(auth.uid(),'Friend','friend902',true,'Private bio',true,true);
+select public.kr_c_join(current_setting('test.community')::uuid);
+select public.kr_social_action('00000000-0000-0000-0000-000000000901','request_friend');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000901',true);
+select public.kr_social_action('00000000-0000-0000-0000-000000000902','accept_friend');
+do $$ begin if not exists(select 1 from public.kr_profile_connections(auth.uid(),'friends',0) where username='friend902') then raise exception 'friend list missing';end if;end $$;
+select public.kr_c_kick(current_setting('test.community')::uuid,'00000000-0000-0000-0000-000000000902','Test moderation reason');
+select public.kr_entity_request('community',current_setting('test.community')::uuid,'Verified test community');
+select public.kr_entity_review('community',current_setting('test.community')::uuid,'approved','');
+select public.kr_admin_community_handle(current_setting('test.community')::uuid,'verified901');
+do $$ begin if not exists(select 1 from public.kr_c_page(current_setting('test.community')::uuid) where slug='verified901') then raise exception 'verified handle missing';end if;end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000902',true);
+select public.kr_profile_privacy_set('closed');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000903',true);
+insert into public.kr_profiles(id,display_name,username,discoverable) values(auth.uid(),'Visitor','visitor903',true);
+do $$ declare p jsonb;begin
+ p:=public.kr_public_profile('00000000-0000-0000-0000-000000000902');
+ if p is null or p->>'bio'<>'' or p->>'full_profile'<>'false' or p->>'avatar'<>'true' or p->>'cover'<>'true' or p->>'friends' is not null then raise exception 'closed profile fields incorrect';end if;
+ if exists(select 1 from public.kr_profile_connections('00000000-0000-0000-0000-000000000902','friends',0)) then raise exception 'closed connections leaked';end if;
+end $$;
+select public.kr_social_action('00000000-0000-0000-0000-000000000902','follow');
+reset role;
+do $$ begin if not exists(select 1 from public.kr_community_kick_log where community_id=current_setting('test.community')::uuid and reason='Test moderation reason') then raise exception 'moderation audit missing';end if;end $$;
+rollback;
