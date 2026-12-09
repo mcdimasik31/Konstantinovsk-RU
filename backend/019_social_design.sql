@@ -28,7 +28,7 @@ language sql stable security definer set search_path='' as $$
  (select count(*) from public.kr_community_members x where x.community_id=c.id and x.state='active'),m.role,m.state,public.kr_c_read(c.id)
  from public.kr_communities c left join public.kr_community_members m on m.community_id=c.id and m.user_id=public.kr_active_uid()
  where c.id=cid and public.kr_c_visible(c.id)
-$;
+$$;
 create or replace function public.kr_c_preferences_get(cid uuid)
 returns jsonb language sql stable security definer set search_path='' as $$
  select jsonb_build_object('favorite',coalesce(p.favorite,false),'notifications',coalesce(p.notifications,false) and public.kr_c_role(cid) is not null,
@@ -93,7 +93,7 @@ returns boolean language sql stable security definer set search_path='' as $$
  and (case when event_kind='comment' then exists(select 1 from public.kr_comments c where c.id=source and c.post_id=p.id and c.author=other)
  else exists(select 1 from public.kr_post_reactions r where r.post_id=p.id and r.user_id=other) end))
  else false end)
-$;
+$$;
 create or replace function public.kr_notice_list(page_offset integer default 0)
 returns table(id uuid,kind text,title text,body text,created_at timestamptz,is_read boolean)
 language sql stable security definer set search_path='' as $$
