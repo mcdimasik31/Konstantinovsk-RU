@@ -12,7 +12,6 @@ import type {Colors} from './designTheme';
 import {CategoryGroup,CategoryRow} from './CategoryUI';
 import {Sheet} from './ExperienceUI';
 import {useAppDialog} from './AppDialog';
-import {Image as ExpoImage} from 'expo-image';
 import {mediaUrl,mediaUrls} from './mediaCache';
 import {ProfilePosts} from './ProfilePosts';
 import {Icon} from './Icons';
