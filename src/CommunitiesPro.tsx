@@ -9,6 +9,7 @@ import {kinds,validCommunity,validCommunityPost,canManage,canConfigure,canPublis
 import type {CommunityKind,CommunityPrivacy,CommunityRole} from './communityLogic';
 import type {Colors} from './designTheme';
 import {CategoryGroup,CategoryRow} from './CategoryUI';
+import {useAppDialog} from './AppDialog';
 import {ContextActions,Sheet} from './ExperienceUI';
 import {Icon} from './Icons';
 import {BackButton} from './BackButton';
@@ -41,6 +42,7 @@ export function CommunitiesPro({colors:c,onProfile,initialCommunity,onOpened}:{c
 function CommunitySession({uid,c,initialCommunity,onOpened}:{uid:string;c:Colors;initialCommunity?:string|null;onOpened?:()=>void}){
  const client=supabase!;
  const [actionsOpen,setActionsOpen]=useState(false),[shareOpen,setShareOpen]=useState(false),[prefs,setPrefs]=useState<Preferences|null>(null),[reviewsOpen,setReviewsOpen]=useState(false),[reviews,setReviews]=useState<Review[]>([]),[rating,setRating]=useState(5),[reviewBody,setReviewBody]=useState(''),[ownerPanel,setOwnerPanel]=useState(false);
+ const alert=useAppDialog();
  const [kickTarget,setKickTarget]=useState<Member|null>(null),[kickReason,setKickReason]=useState('');
  const [section,setSection]=useState('all'),[query,setQuery]=useState(''),[rows,setRows]=useState<Community[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[active,setActive]=useState<Community|null>(null),[posts,setPosts]=useState<Post[]>([]),[postPage,setPostPage]=useState(0),[postMore,setPostMore]=useState(false),[members,setMembers]=useState<Member[]>([]),[memberSection,setMemberSection]=useState('active'),[memberPage,setMemberPage]=useState(0),[memberMore,setMemberMore]=useState(false),[showMembers,setShowMembers]=useState(false),[form,setForm]=useState<'create'|'edit'|null>(null),[draft,setDraft]=useState<Draft>(initial),[body,setBody]=useState(''),[official,setOfficial]=useState(false),[editing,setEditing]=useState<Post|null>(null),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[discussion,setDiscussion]=useState<string|null>(null),[schedule,setSchedule]=useState(false);
  const badges=useBadges('community',[...rows.map(v=>v.id),...(active?[active.id]:[])],uid),authors=useBadges('profile',[...posts.flatMap(p=>p.author_id&&!p.as_community?[p.author_id]:[]),...members.map(m=>m.id)],uid);
@@ -74,7 +76,7 @@ function CommunitySession({uid,c,initialCommunity,onOpened}:{uid:string;c:Colors
  const manage=(m:Member,operation:string)=>void run(async()=>{if(!active)return;await call('kr_c_manage',{cid:active.id,target_id:m.id,operation});await refresh(active);});
  const postAction=(p:Post,operation:string)=>void run(async()=>{if(!active)return;await call('kr_c_post_action',{pid:p.id,operation,content:''});await refresh(active);});
  const publish=()=>void run(async()=>{if(!active||!validCommunityPost(body))return;if(editing)await call('kr_c_post_action',{pid:editing.id,operation:'edit',content:body});else await call('kr_c_post',{cid:active.id,content:body,official});setBody('');setEditing(null);await refresh(active);});
- const confirm=(title:string,description:string,action:()=>void)=>Alert.alert(title,description,[{text:'Отмена',style:'cancel'},{text:'Подтвердить',style:'destructive',onPress:action}]);
+ const confirm=(title:string,description:string,action:()=>void)=>alert(title,description,[{text:'Отмена',style:'cancel'},{text:'Подтвердить',style:'destructive',onPress:action}]);
  return <View style={{gap:12}}>
  {busy&&<ActivityIndicator color={c.muted}/>}
  {!!error&&text(error,true)}
