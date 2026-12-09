@@ -6,6 +6,10 @@ import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';
 import {decode} from 'base64-arraybuffer';
 import {supabase} from './backend';
+import {freshSnapshot,readSnapshot,clearSnapshot} from './sessionSnapshots';
+import {mediaUrl} from './mediaCache';
+import {Image as ExpoImage} from 'expo-image';
+import {isNetworkError} from './technicalLogic';
 import {kinds,validCommunity,validCommunityPost,canManage,canConfigure,canPublish,communityMediaKey} from './communityLogic';
 import type {CommunityKind,CommunityPrivacy,CommunityRole} from './communityLogic';
 import type {Colors} from './designTheme';
@@ -31,8 +35,8 @@ const bucket='kr-community-media';
 const roleNames:Record<CommunityRole,string>={owner:'Владелец',admin:'Администратор',moderator:'Модератор',member:'Участник'};
 function Photo({id,kind,c,revision}:{id:string;kind:'avatar'|'cover';c:Colors;revision:number}){
  const [url,setUrl]=useState('');
- useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const {data,error}=await supabase.storage.from(bucket).createSignedUrl(communityMediaKey(id,kind),60);if(alive)setUrl(error?'':data?.signedUrl||'');};void load();const timer=setInterval(()=>void load().catch(()=>{}),45000);return()=>{alive=false;clearInterval(timer);};},[id,kind,revision]);
- return url?<Image source={{uri:url,cache:'reload'}} onError={()=>setUrl('')} style={kind==='cover'?s.cover:s.avatar}/>:<View style={[kind==='cover'?s.cover:s.avatar,{backgroundColor:c.line}]}/>;
+ useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const signed=await mediaUrl(bucket,communityMediaKey(id,kind),revision>0);if(alive)setUrl(signed);};void load().catch(()=>{});const timer=setInterval(()=>void load().catch(()=>{}),45000);return()=>{alive=false;clearInterval(timer);};},[id,kind,revision]);
+ return url?<ExpoImage source={{uri:url}} cachePolicy="memory" onError={()=>setUrl('')} style={kind==='cover'?s.cover:s.avatar}/>:<View style={[kind==='cover'?s.cover:s.avatar,{backgroundColor:c.line}]}/>;
 }
 export function CommunitiesPro({colors:c,onProfile,initialCommunity,onOpened}:{colors:Colors;onProfile:()=>void;initialCommunity?:string|null;onOpened?:()=>void}){
  const [uid,setUid]=useState<string|null>(null),[loading,setLoading]=useState(!!supabase);
@@ -46,14 +50,14 @@ function CommunitySession({uid,c,initialCommunity,onOpened}:{uid:string;c:Colors
  const [actionsOpen,setActionsOpen]=useState(false),[shareOpen,setShareOpen]=useState(false),[prefs,setPrefs]=useState<Preferences|null>(null),[reviewsOpen,setReviewsOpen]=useState(false),[reviews,setReviews]=useState<Review[]>([]),[rating,setRating]=useState(5),[reviewBody,setReviewBody]=useState(''),[ownerPanel,setOwnerPanel]=useState(false);
  const alert=useAppDialog();
  const [kickTarget,setKickTarget]=useState<Member|null>(null),[kickReason,setKickReason]=useState('');
- const [section,setSection]=useState('all'),[query,setQuery]=useState(''),[rows,setRows]=useState<Community[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[active,setActive]=useState<Community|null>(null),[posts,setPosts]=useState<Post[]>([]),[postPage,setPostPage]=useState(0),[postMore,setPostMore]=useState(false),[members,setMembers]=useState<Member[]>([]),[memberSection,setMemberSection]=useState('active'),[memberPage,setMemberPage]=useState(0),[memberMore,setMemberMore]=useState(false),[showMembers,setShowMembers]=useState(false),[form,setForm]=useState<'create'|'edit'|null>(null),[draft,setDraft]=useState<Draft>(initial),[body,setBody]=useState(''),[official,setOfficial]=useState(false),[editing,setEditing]=useState<Post|null>(null),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[discussion,setDiscussion]=useState<string|null>(null),[schedule,setSchedule]=useState(false);
+ const [section,setSection]=useState('all'),[query,setQuery]=useState(''),[rows,setRows]=useState<Community[]>(()=>readSnapshot<Community[]>(uid,'community-first')||[]),[page,setPage]=useState(0),[more,setMore]=useState(false),[active,setActive]=useState<Community|null>(null),[posts,setPosts]=useState<Post[]>([]),[postPage,setPostPage]=useState(0),[postMore,setPostMore]=useState(false),[members,setMembers]=useState<Member[]>([]),[memberSection,setMemberSection]=useState('active'),[memberPage,setMemberPage]=useState(0),[memberMore,setMemberMore]=useState(false),[showMembers,setShowMembers]=useState(false),[form,setForm]=useState<'create'|'edit'|null>(null),[draft,setDraft]=useState<Draft>(initial),[body,setBody]=useState(''),[official,setOfficial]=useState(false),[editing,setEditing]=useState<Post|null>(null),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[discussion,setDiscussion]=useState<string|null>(null),[schedule,setSchedule]=useState(false);
  const badges=useBadges('community',[...rows.map(v=>v.id),...(active?[active.id]:[])],uid),authors=useBadges('profile',[...posts.flatMap(p=>p.author_id&&!p.as_community?[p.author_id]:[]),...members.map(m=>m.id)],uid);
 
  const lock=useRef(false),alive=useRef(true),selectedRef=useRef<string|null>(null),requested=useRef<string|null>(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const call=async(name:string,args:Record<string,unknown>={})=>{const {data,error:e}=await client.rpc(name,args);if(e)throw e;return data;};
  const run=async(fn:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();}catch(e){if(alive.current){const x=e as {code?:string;message?:string};setError(x?.code==='PGRST202'||x?.code==='42P01'?'Установите миграцию 005_communities_pro.sql.':x?.code==='23505'?'Такой адрес сообщества уже занят.':x?.message==='size'?'Размер изображения не должен превышать 5 МБ.':'Действие недоступно. Проверьте подключение и права в сообществе.');}}finally{lock.current=false;if(alive.current)setBusy(false);}};
- const catalog=async(next=section,q=query,offset=0)=>{const a=(await call('kr_c_catalog',{section:next,query:q.trim(),page_offset:offset})||[]) as Community[];if(!alive.current)return;setRows(prev=>offset?Array.from(new Map(prev.concat(a).map(v=>[v.id,v])).values()):a);setPage(offset);setMore(a.length===30);};
+ const catalog=async(next=section,q=query,offset=0)=>{const fetchRows=async()=>((await call('kr_c_catalog',{section:next,query:q.trim(),page_offset:offset}))||[]) as Community[];const first=next==='all'&&!q.trim()&&!offset;let a:Community[];try{a=first?await freshSnapshot(uid,'community-first',fetchRows):await fetchRows();}catch(e){if(first&&!isNetworkError(e)){clearSnapshot(uid,'community-first');if(alive.current)setRows([]);}throw e;}if(!alive.current)return;setRows(prev=>offset?Array.from(new Map(prev.concat(a).map(v=>[v.id,v])).values()):a);setPage(offset);setMore(a.length===30);};
  useEffect(()=>{void run(()=>catalog());},[]);
  const loadPosts=async(v:Community,offset=0)=>{const a=v.can_read?(await call('kr_c_posts',{cid:v.id,page_offset:offset})||[]) as Post[]:[];if(!alive.current||selectedRef.current!==v.id)return;setPosts(prev=>offset?Array.from(new Map(prev.concat(a).map(x=>[x.id,x])).values()):a);setPostPage(offset);setPostMore(a.length===20);};
  const loadMembers=async(v:Community,state=memberSection,offset=0)=>{const a=(await call('kr_c_members',{cid:v.id,section:state,page_offset:offset})||[]) as Member[];if(!alive.current||selectedRef.current!==v.id)return;setMembers(prev=>offset?Array.from(new Map(prev.concat(a).map(x=>[x.id,x])).values()):a);setMemberPage(offset);setMemberMore(a.length===40);};

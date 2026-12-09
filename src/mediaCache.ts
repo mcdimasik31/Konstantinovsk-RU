@@ -35,3 +35,22 @@ export async function warmImages(bucket:string,paths:string[]){
  const urls=paths.slice(0,8).map(p=>rows[p]).filter(Boolean);
  if(urls.length)await Image.prefetch(urls,{cachePolicy:'memory'}).catch(()=>false);
 }
+
+// Batch avatars mounted together into one Storage request; never carry a queued request across accounts.
+type AvatarBatch={token:number;paths:Map<string,((url:string)=>void)[]>};
+let avatars:AvatarBatch|null=null;
+export function queuedAvatar(path:string):Promise<string>{
+ if(!owner)return Promise.resolve('');
+ const token=epoch;
+ if(!avatars||avatars.token!==token){
+  const batch:AvatarBatch={token,paths:new Map()};avatars=batch;
+  setTimeout(()=>{if(avatars===batch)avatars=null;
+   const finish=(rows:Record<string,string>)=>{for(const [p,callbacks] of batch.paths)for(const cb of callbacks)cb(batch.token===epoch?rows[p]||'':'');};
+   if(batch.token!==epoch){finish({});return;}
+   const paths=Array.from(batch.paths.keys());
+   void Promise.all(paths.reduce<string[][]>((groups,p,i)=>{if(i%100===0)groups.push([]);groups[groups.length-1].push(p);return groups;},[]).map(group=>mediaUrls('kr-profile-media',group))).then(groups=>finish(Object.assign({},...groups))).catch(()=>finish({}));
+  },12);
+ }
+ const batch=avatars;
+ return new Promise(resolve=>{const list=batch.paths.get(path)||[];list.push(resolve);batch.paths.set(path,list);});
+}

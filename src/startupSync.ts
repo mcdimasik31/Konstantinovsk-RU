@@ -13,5 +13,7 @@ export async function preloadStartup(){
  const profile=Promise.allSettled((['all','image','video'] as const).map(section=>freshSnapshot<MediaRow[]>(uid,'own-profile-'+section,async()=>((await rpc('kr_profile_posts',{target_id:uid,section_value:section,page_offset:0}))||[]) as MediaRow[]).then(media)));
  const chat=freshSnapshot(uid,'chat-list',async()=>{const [chats,invitations]=await Promise.all([rpc('kr_chat_list'),rpc('kr_chat_invitations')]);return {chats:chats||[],invitations:invitations||[]};});
  const own=freshSnapshot(uid,'own-profile-meta',async()=>{const {data,error}=await client.from('kr_profiles').select('avatar,cover,verified,status').eq('id',uid).maybeSingle();if(error)throw error;return data;}).then(async p=>{if(p)await warmImages('kr-profile-media',[...(p.avatar?[mediaPath(uid,'avatar')]:[]),...(p.cover?[mediaPath(uid,'cover')]:[])]);});
- await Promise.allSettled([feed,profile,chat,own]);
+ const communities=freshSnapshot<{id:string;avatar:boolean}[]>(uid,'community-first',async()=>((await rpc('kr_c_catalog',{section:'all',query:'',page_offset:0}))||[]) as {id:string;avatar:boolean}[]).then(rows=>warmImages('kr-community-media',rows.filter(r=>r.avatar).map(r=>r.id+'/avatar.jpg')));
+ const notices=freshSnapshot(uid,'notice-first',async()=>{const [count,rows]=await Promise.all([rpc('kr_notice_count'),rpc('kr_notice_list',{page_offset:0})]);return {count:Number(count)||0,rows:rows||[]};});
+ await Promise.allSettled([feed,profile,chat,own,communities,notices]);
 }

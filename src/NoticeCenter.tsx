@@ -4,6 +4,7 @@ import {View} from './SurfaceUI';
 import {SquircleBackground} from './Squircle';
 import {Text} from './Typography';
 import {supabase} from './backend';
+import {readSnapshot,clearSnapshot} from './sessionSnapshots';
 import {ProButton,Skeleton,EmptyState} from './DesignUI';
 import {Icon} from './Icons';
 import {FilterStrip} from './CategoryUI';
@@ -15,7 +16,7 @@ export function useNoticeCenter(open:boolean){
  const [uid,setUid]=useState<string|null>(null),[rows,setRows]=useState<Notice[]>([]),[count,setCount]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[page,setPage]=useState(0),[more,setMore]=useState(false);
  const user=useRef<string|null>(null),epoch=useRef(0),lock=useRef(false),pending=useRef(false),visible=useRef(open),loadRef=useRef<()=>void>(()=>{}),alive=useRef(true);
  visible.current=open;
- useEffect(()=>{alive.current=true;if(!supabase)return;const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{const next=session?.user.id||null;if(next!==user.current){user.current=next;epoch.current++;setUid(next);setRows([]);setCount(0);setPage(0);setMore(false);setError('');}});return()=>{alive.current=false;epoch.current++;subscription.unsubscribe();};},[]);
+ useEffect(()=>{alive.current=true;if(!supabase)return;const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{const next=session?.user.id||null;if(next!==user.current){user.current=next;epoch.current++;setUid(next);const saved=next?readSnapshot<{count:number;rows:Notice[]}>(next,'notice-first'):undefined;setRows(saved?.rows||[]);setCount(saved?.count||0);setPage(0);setMore(saved?.rows.length===30);setError('');}});return()=>{alive.current=false;epoch.current++;subscription.unsubscribe();};},[]);
  async function refresh(offset=0,force=false){if(!supabase||!user.current||!alive.current||AppState.currentState!=='active')return;
  if(lock.current){pending.current=true;return;}lock.current=true;const e=epoch.current;if(force)setBusy(true);
  try{const c=await supabase.rpc('kr_notice_count');if(c.error)throw c.error;if(e!==epoch.current||!alive.current)return;setCount(Number(c.data)||0);
@@ -26,8 +27,8 @@ export function useNoticeCenter(open:boolean){
  }
  loadRef.current=()=>void refresh();
  useEffect(()=>{if(!uid||!supabase)return;const client=supabase;let timer:ReturnType<typeof setTimeout>|null=null;const notify=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=null;loadRef.current();},500);};const channel=client.channel('kr-notice-'+uid).on('postgres_changes',{event:'*',schema:'public',table:'kr_notice_signal',filter:'user_id=eq.'+uid},notify).on('postgres_changes',{event:'UPDATE',schema:'public',table:'kr_public_signal',filter:'id=eq.1'},(payload)=>{const before=payload.old as {announcement_version?:number},after=payload.new as {announcement_version?:number};if(before.announcement_version!==after.announcement_version)notify();}).subscribe(s=>{if(s==='SUBSCRIBED')notify();});loadRef.current();const poll=setInterval(()=>loadRef.current(),20000);const sub=AppState.addEventListener('change',s=>{if(s==='active')loadRef.current();});return()=>{if(timer)clearTimeout(timer);clearInterval(poll);sub.remove();void client.removeChannel(channel);};},[uid]);
- useEffect(()=>{if(open&&uid)void refresh(0,true);},[open,uid]);
- const read=async(item:Notice|null)=>{if(!supabase||!user.current||lock.current)return;const e=epoch.current;lock.current=true;setBusy(true);try{const {error:x}=await supabase.rpc('kr_notice_read',{item:item?.id||null,system_notice:item?.kind==='system'});if(x)throw x;}catch{if(e===epoch.current&&alive.current)setError('Не удалось отметить уведомление.');}finally{lock.current=false;if(alive.current)setBusy(false);if(e===epoch.current&&alive.current)void refresh(0,true);}};
+ useEffect(()=>{if(open&&uid){const saved=readSnapshot<{count:number;rows:Notice[]}>(uid,'notice-first');if(saved){setRows(saved.rows);setCount(saved.count);setPage(0);setMore(saved.rows.length===30);clearSnapshot(uid,'notice-first');}void refresh(0,true);}},[open,uid]);
+ const read=async(item:Notice|null)=>{if(!supabase||!user.current||lock.current)return;const e=epoch.current;clearSnapshot(user.current,'notice-first');lock.current=true;setBusy(true);try{const {error:x}=await supabase.rpc('kr_notice_read',{item:item?.id||null,system_notice:item?.kind==='system'});if(x)throw x;}catch{if(e===epoch.current&&alive.current)setError('Не удалось отметить уведомление.');}finally{lock.current=false;if(alive.current)setBusy(false);if(e===epoch.current&&alive.current)void refresh(0,true);}};
  const dismiss=async(item:Notice|null)=>{if(!supabase||!user.current||lock.current)return;const e=epoch.current;lock.current=true;setBusy(true);try{const r=await supabase.rpc('kr_notice_dismiss',{item:item?.id||null,system_notice:item?.kind==='system'});if(r.error)throw r.error;}catch{if(e===epoch.current)setError('Не удалось очистить уведомления.');}finally{lock.current=false;if(alive.current)setBusy(false);if(e===epoch.current&&alive.current)void refresh(0,true);}};
  return {uid,rows,count,busy,error,page,more,refresh,read,dismiss};
 }
