@@ -3,6 +3,8 @@ import {HouseIcon} from 'phosphor-react-native/src/icons/House';
 import {ChatCircleIcon} from 'phosphor-react-native/src/icons/ChatCircle';
 import {PlusCircleIcon} from 'phosphor-react-native/src/icons/PlusCircle';
 import {SquaresFourIcon} from 'phosphor-react-native/src/icons/SquaresFour';
+import {UserPlusIcon} from 'phosphor-react-native/src/icons/UserPlus';
+import {UserMinusIcon} from 'phosphor-react-native/src/icons/UserMinus';
 import {UserCircleIcon} from 'phosphor-react-native/src/icons/UserCircle';
 import {MagnifyingGlassIcon} from 'phosphor-react-native/src/icons/MagnifyingGlass';
 import {BellIcon} from 'phosphor-react-native/src/icons/Bell';
@@ -50,7 +52,7 @@ import {PaperclipIcon} from 'phosphor-react-native/src/icons/Paperclip';
 import {SmileyIcon} from 'phosphor-react-native/src/icons/Smiley';
 import {BellSlashIcon} from 'phosphor-react-native/src/icons/BellSlash';
 import {ChecksIcon} from 'phosphor-react-native/src/icons/Checks';
-const icons={attachment:PaperclipIcon,emoji:SmileyIcon,mute:BellSlashIcon,checks:ChecksIcon,down:ArrowDownIcon,play:PlayIcon,pause:PauseIcon,home:HouseIcon,chat:ChatCircleIcon,plus:PlusCircleIcon,grid:SquaresFourIcon,user:UserCircleIcon,search:MagnifyingGlassIcon,bell:BellIcon,arrow:CaretRightIcon,back:ArrowLeftIcon,close:XIcon,refresh:ArrowsClockwiseIcon,market:ShoppingBagIcon,jobs:BriefcaseIcon,events:CalendarBlankIcon,business:StorefrontIcon,places:MapPinIcon,help:HandHeartIcon,lost:HouseLineIcon,ideas:LightbulbIcon,communities:UsersThreeIcon,edit:PencilSimpleIcon,image:ImageIcon,video:VideoCameraIcon,send:PaperPlaneTiltIcon,save:BookmarkSimpleIcon,check:CheckIcon,shield:ShieldCheckIcon,trash:TrashIcon,flag:FlagIcon,reply:ArrowBendUpLeftIcon,moon:MoonIcon,sun:SunIcon,phone:DeviceMobileIcon,mic:MicrophoneIcon,pin:PushPinIcon,lock:LockIcon,ban:ProhibitIcon,info:InfoIcon,helpCircle:QuestionIcon,logout:SignOutIcon,more:DotsThreeIcon,filter:FadersIcon,share:ShareNetworkIcon,heart:HeartIcon} as const;
+const icons={userPlus:UserPlusIcon,userMinus:UserMinusIcon,attachment:PaperclipIcon,emoji:SmileyIcon,mute:BellSlashIcon,checks:ChecksIcon,down:ArrowDownIcon,play:PlayIcon,pause:PauseIcon,home:HouseIcon,chat:ChatCircleIcon,plus:PlusCircleIcon,grid:SquaresFourIcon,user:UserCircleIcon,search:MagnifyingGlassIcon,bell:BellIcon,arrow:CaretRightIcon,back:ArrowLeftIcon,close:XIcon,refresh:ArrowsClockwiseIcon,market:ShoppingBagIcon,jobs:BriefcaseIcon,events:CalendarBlankIcon,business:StorefrontIcon,places:MapPinIcon,help:HandHeartIcon,lost:HouseLineIcon,ideas:LightbulbIcon,communities:UsersThreeIcon,edit:PencilSimpleIcon,image:ImageIcon,video:VideoCameraIcon,send:PaperPlaneTiltIcon,save:BookmarkSimpleIcon,check:CheckIcon,shield:ShieldCheckIcon,trash:TrashIcon,flag:FlagIcon,reply:ArrowBendUpLeftIcon,moon:MoonIcon,sun:SunIcon,phone:DeviceMobileIcon,mic:MicrophoneIcon,pin:PushPinIcon,lock:LockIcon,ban:ProhibitIcon,info:InfoIcon,helpCircle:QuestionIcon,logout:SignOutIcon,more:DotsThreeIcon,filter:FadersIcon,share:ShareNetworkIcon,heart:HeartIcon} as const;
 export type IconName=keyof typeof icons;
 export function Icon({name,color,size=22,filled=false}:{name:IconName;color:string;size?:number;filled?:boolean}){const Glyph=icons[name];return <Glyph color={color} size={size} weight={filled?'fill':'regular'}/>;}
 export function actionIcon(label:string):IconName|undefined{
