@@ -1,0 +1,50 @@
+\set ON_ERROR_STOP on
+begin;
+insert into auth.users(id) values ('00000000-0000-0000-0000-000000000861'),('00000000-0000-0000-0000-000000000862'),('00000000-0000-0000-0000-000000000863');
+insert into public.kr_roles(user_id,role) values('00000000-0000-0000-0000-000000000861','admin');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000861',true);
+insert into public.kr_profiles(id,display_name,username,discoverable) values(auth.uid(),'Owner','owner861',true);
+select set_config('test.community',public.kr_c_create('Test channel','testchannel861','','channel','closed')::text,true);
+select public.kr_push_register('testing-admin-token-861-abcdefghijkl');
+select set_config('test.admin_notice',public.kr_admin_push_test('testing-admin-token-861-abcdefghijkl')::text,true);
+do $$ begin
+ if not exists(select 1 from public.kr_notice_list(0) where kind='admin_test') then raise exception 'admin notification missing';end if;
+ begin perform public.kr_admin_push_test('testing-admin-token-861-abcdefghijkl');raise exception 'test flood';exception when raise_exception then if sqlerrm<>'Повторите через минуту' then raise;end if;end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000862',true);
+insert into public.kr_profiles(id,display_name,username,discoverable,avatar) values(auth.uid(),'Member','member862',true,true);
+select public.kr_c_preferences_set(current_setting('test.community')::uuid,true,false);
+do $$ begin
+ if not exists(select 1 from public.kr_c_catalog('favorites','',0) where id=current_setting('test.community')::uuid) then raise exception 'favorite missing';end if;
+ begin perform public.kr_c_preferences_set(current_setting('test.community')::uuid,true,true);raise exception 'nonmember enabled alerts';exception when insufficient_privilege then null;end;
+ begin perform public.kr_admin_push_test('testing-admin-token-861-abcdefghijkl');raise exception 'foreign test accepted';exception when insufficient_privilege then null;end;
+end $$;
+select public.kr_c_join(current_setting('test.community')::uuid);
+select public.kr_social_action('00000000-0000-0000-0000-000000000861','request_friend');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000861',true);
+select public.kr_social_action('00000000-0000-0000-0000-000000000862','accept_friend');
+select set_config('test.chat',public.kr_chat_open('00000000-0000-0000-0000-000000000862')::text,true);
+do $$ begin if not exists(select 1 from public.kr_chat_peer_avatars(array[current_setting('test.chat')::uuid]) where peer_id='00000000-0000-0000-0000-000000000862') then raise exception 'peer avatar missing';end if;end $$;
+select public.kr_c_manage(current_setting('test.community')::uuid,'00000000-0000-0000-0000-000000000862','approve');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000862',true);
+select public.kr_c_preferences_set(current_setting('test.community')::uuid,true,true);
+select public.kr_c_review_set(current_setting('test.community')::uuid,4,'Good');
+do $$ begin if (public.kr_c_preferences_get(current_setting('test.community')::uuid)->>'review_count')::int<>1 then raise exception 'review count missing';end if;end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000861',true);
+select public.kr_c_post(current_setting('test.community')::uuid,'First notification',true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000862',true);
+do $$ begin if (select count(*) from public.kr_notice_list(0) where kind='community_post')<>1 then raise exception 'community notice missing';end if;end $$;
+select public.kr_c_preferences_set(current_setting('test.community')::uuid,true,false);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000863',true);
+insert into public.kr_profiles(id,display_name,username) values(auth.uid(),'Outsider','outsider863');
+do $$ begin
+ if exists(select 1 from public.kr_c_reviews(current_setting('test.community')::uuid)) then raise exception 'closed reviews leaked';end if;
+ if exists(select 1 from public.kr_chat_peer_avatars(array[current_setting('test.chat')::uuid])) then raise exception 'foreign chat metadata leaked';end if;
+ if exists(select 1 from public.kr_notice_list(0) where kind in('community_post','admin_test')) then raise exception 'foreign notice leaked';end if;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000861',true);
+select public.kr_c_post(current_setting('test.community')::uuid,'Muted notification',true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000862',true);
+do $$ begin if exists(select 1 from public.kr_notice_list(0) where kind='community_post') then raise exception 'muted notices visible';end if;end $$;
+rollback;
