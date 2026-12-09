@@ -12,3 +12,6 @@ export const chatAwayFromLatest=(offset:number)=>Number.isFinite(offset)&&offset
 export const canDeleteForAll=(sender:string,viewer:string)=>sender===viewer;
 
 export function isPdf(bytes:ArrayBuffer):boolean{const b=new Uint8Array(bytes,0,Math.min(5,bytes.byteLength));return b.length===5&&b[0]===37&&b[1]===80&&b[2]===68&&b[3]===70&&b[4]===45;}
+
+export function toggleMessageSelection(ids:string[],id:string,limit=20){return ids.includes(id)?ids.filter(x=>x!==id):ids.length<limit?[...ids,id]:ids;}
+export function batchEligibility<T extends {sender_id:string;kind:ChatKind;body:string}>(items:T[],uid:string){return {deleteAll:items.length>0&&items.every(x=>x.sender_id===uid),forward:items.length>0&&items.every(x=>x.kind==='text'&&x.body.trim().length>0&&x.body.length<=3976)};}

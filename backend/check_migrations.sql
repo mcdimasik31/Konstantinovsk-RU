@@ -32,5 +32,6 @@ from (values
  ('028_profile_content_sections.sql',to_regprocedure('public.kr_profile_content_create(text,text,text)') is not null),
  ('029_profile_content_management.sql',to_regprocedure('public.kr_profile_content_edit(uuid,text)') is not null),
  ('030_profile_actions_pro.sql',to_regprocedure('public.kr_profile_content_batch(uuid[],text)') is not null and to_regprocedure('public.kr_profile_posts_v2(uuid,text,integer,boolean)') is not null),
- ('031_profile_album_management.sql',to_regprocedure('public.kr_profile_photo_remove(uuid,text)') is not null)
+ ('031_profile_album_management.sql',to_regprocedure('public.kr_profile_photo_remove(uuid,text)') is not null),
+ ('032_messenger_actions.sql',to_regprocedure('public.kr_chat_batch(uuid,uuid[],text,uuid)') is not null and to_regprocedure('public.kr_chat_archive_list()') is not null)
 ) as inventory(migration,installed) order by migration;
