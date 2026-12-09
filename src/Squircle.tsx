@@ -1,0 +1,9 @@
+import React,{useState} from 'react';
+import {StyleSheet,View} from 'react-native';
+import Svg,{Path} from 'react-native-svg';
+export function SquircleBackground({color,stroke,radius=22}:{color:string;stroke?:string;radius?:number}){
+ const [size,setSize]=useState({w:0,h:0});
+ const {w,h}=size,r=Math.min(radius,w/2,h/2),k=r*.72;
+ const d=`M ${r} 0 H ${w-r} C ${w-r+k} 0 ${w} ${r-k} ${w} ${r} V ${h-r} C ${w} ${h-r+k} ${w-r+k} ${h} ${w-r} ${h} H ${r} C ${r-k} ${h} 0 ${h-r+k} 0 ${h-r} V ${r} C 0 ${r-k} ${r-k} 0 ${r} 0 Z`;
+ return <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={e=>{const {width,height}=e.nativeEvent.layout;setSize(old=>old.w===width&&old.h===height?old:{w:width,h:height});}}>{w>0&&h>0&&<Svg width={w} height={h}><Path d={d} fill={color} stroke={stroke} strokeWidth={stroke?2:0}/></Svg>}</View>;
+}

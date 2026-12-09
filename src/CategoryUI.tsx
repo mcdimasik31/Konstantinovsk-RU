@@ -1,17 +1,18 @@
 import React from 'react';
 import {Pressable,ScrollView,StyleSheet,View} from 'react-native';
+import {SquircleBackground} from './Squircle';
 import {Text} from './Typography';
 import {Icon} from './Icons';
 import type {IconName} from './Icons';
 import type {Colors} from './designTheme';
 import {categoryIndicator} from './interfaceLogic';
 export function CategoryGroup({c,title,children}:{c:Colors;title?:string;children:React.ReactNode}){
- return <View style={{gap:8}}>{!!title&&<Text accessibilityRole="header" style={[s.groupTitle,{color:c.muted}]}>{title}</Text>}<View style={[s.group,{backgroundColor:c.card,borderColor:c.line}]}>{children}</View></View>;
+ return <View style={{gap:8}}>{!!title&&<Text accessibilityRole="header" style={[s.groupTitle,{color:c.muted}]}>{title}</Text>}<View style={[s.group,{backgroundColor:'transparent',borderColor:'transparent'}]}><SquircleBackground color={c.card} stroke={c.line} radius={30}/>{children}</View></View>;
 }
 export function CategoryRow({c,icon,label,detail,value,onPress,last=false,disabled=false,selected,danger=false,navigate=true}:{c:Colors;icon:IconName;label:string;detail?:string;value?:string;onPress:()=>void;last?:boolean;disabled?:boolean;selected?:boolean;danger?:boolean;navigate?:boolean}){
  const color=danger?(c.dark?'#FFB0B0':'#A12828'):c.text;
  const indicator=categoryIndicator(selected,navigate);
- return <Pressable accessibilityRole={selected===undefined?'button':'radio'} accessibilityState={{disabled,...(selected===undefined?{}:{selected})}} accessibilityLabel={[label,detail,value].filter(Boolean).join(', ')} disabled={disabled} onPress={onPress} android_ripple={{color:c.soft}} style={({pressed})=>[s.row,{backgroundColor:pressed?c.soft:c.card,opacity:disabled?.5:1,borderBottomWidth:last?0:StyleSheet.hairlineWidth,borderColor:c.line}]}>
+ return <Pressable accessibilityRole={selected===undefined?'button':'radio'} accessibilityState={{disabled,...(selected===undefined?{}:{selected})}} accessibilityLabel={[label,detail,value].filter(Boolean).join(', ')} disabled={disabled} onPress={onPress} android_ripple={{color:c.soft}} style={({pressed})=>[s.row,{backgroundColor:pressed?c.soft:'transparent',opacity:disabled?.5:1,borderBottomWidth:last?0:StyleSheet.hairlineWidth,borderColor:c.line}]}>
  <View style={{width:26,alignItems:'center'}}><Icon name={icon} size={22} color={color}/></View><View style={{flex:1,gap:3}}><Text style={{color,fontSize:15,fontWeight:'600'}}>{label}</Text>{!!detail&&<Text style={{color:c.muted,fontSize:12,lineHeight:17}}>{detail}</Text>}</View>
  {!!value&&<Text numberOfLines={1} style={{maxWidth:'30%',color:c.muted,fontSize:12}}>{value}</Text>}
  {indicator?<Icon name={indicator} size={17} color={selected?c.text:c.muted}/>:selected!==undefined?<View style={{width:17}}/>:null}
