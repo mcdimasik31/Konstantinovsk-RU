@@ -1,6 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,AppState,Modal,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import {Text,TextInput} from './Typography';
+import {BackButton} from './BackButton';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {AdminCommunities} from './AdminCommunities';
 import {supabase,checkAuthConnection} from './backend';
 import {canTarget,canSetRole,ranks,roleNames,validReason,validAnnouncement} from './adminLogic';
 import type {Role} from './adminLogic';
@@ -19,7 +22,7 @@ type History={id:number;actor:string|null;action:string;target:string;reason:str
 type Announcement={id:string;title:string;body:string;created_at:string};
 type Review={id:string;display_name:string;username:string;reason:string};
 type Pending={label:string;args:Record<string,unknown>;rpc:string};
-type Tab='stats'|'users'|'reports'|'content'|'verify'|'history'|'announcements'|'entities'|'analytics'|'spam'|'restore'|'schedule'|'deletion';
+type Tab='communityStates'|'stats'|'users'|'reports'|'content'|'verify'|'history'|'announcements'|'entities'|'analytics'|'spam'|'restore'|'schedule'|'deletion';
 function Button({c,label,onPress,primary=false,disabled=false}:{c:Colors;label:string;onPress:()=>void;primary?:boolean;disabled?:boolean}){return <ProButton c={c} label={label} onPress={onPress} primary={primary} disabled={disabled}/>;}
 export function SystemAnnouncements({colors:c}:{colors:Colors}){
  const [rows,setRows]=useState<Announcement[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[uid,setUid]=useState<string|null|undefined>(undefined);
@@ -28,14 +31,14 @@ export function SystemAnnouncements({colors:c}:{colors:Colors}){
  return <View style={{gap:10,maxHeight:320}}>{loading?<Skeleton c={c} rows={1}/>:<ScrollView>{rows.map(a=><View key={a.id} style={[s.card,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'800'}}>{a.title}</Text><Text style={{color:c.text}}>{a.body}</Text><Text style={{color:c.muted,fontSize:12}}>{new Date(a.created_at).toLocaleString('ru-RU')}</Text></View>)}{!rows.length&&<Text style={{color:c.muted}}>{error||'Новых системных объявлений нет.'}</Text>}</ScrollView>}<Text style={{color:c.muted,fontSize:12}}>Push-уведомления пока не подключены.</Text></View>;
 }
 export function AdminPro({uid,colors:c}:{uid:string;colors:Colors}){
- const [status,setStatus]=useState<Status|null>(null),[open,setOpen]=useState(false),[error,setError]=useState('');
+ const [status,setStatus]=useState<Status|null>(null),[open,setOpen]=useState(false),[error,setError]=useState('');const back=useRef(()=>setOpen(false));
  useEffect(()=>{if(!supabase)return;const client=supabase;let alive=true;const refresh=async()=>{try{const {data,error:e}=await client.rpc('kr_account_status');if(e)throw e;if(alive){setStatus(data as Status);setError('');if((data as Status).suspended||(data as Status).role==='member')setOpen(false);}}catch{if(alive){setStatus(null);setOpen(false);setError('Не удалось проверить статус аккаунта.');}}};void refresh();const timer=setInterval(()=>{if(AppState.currentState==='active')void refresh();},15000);const sub=AppState.addEventListener('change',v=>{if(v==='active')void refresh();});return()=>{alive=false;clearInterval(timer);sub.remove();};},[uid]);
  if(status?.suspended)return <View style={[s.card,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'800',fontSize:18}}>Аккаунт ограничен</Text><Text style={{color:c.text}}>{status.reason}</Text><Text style={{color:c.muted}}>{status.expires_at?'До '+new Date(status.expires_at).toLocaleString('ru-RU'):'Бессрочно'}</Text></View>;
  if(!status||status.role==='member')return error?<Text style={{color:c.muted,fontSize:12}}>{error}</Text>:null;
  return <View style={{gap:8}}><CategoryGroup c={c} title="Управление"><CategoryRow c={c} icon="shield" label="Администрирование" detail={roleNames[status.role]} last onPress={()=>setOpen(true)}/></CategoryGroup>
- <Modal visible={open} animationType="slide" onRequestClose={()=>setOpen(false)}><View style={{flex:1,paddingTop:32,backgroundColor:c.bg}}><Panel uid={uid} role={status.role} c={c} close={()=>setOpen(false)}/></View></Modal></View>;
+ <Modal visible={open} animationType="slide" onRequestClose={()=>back.current()}>{open&&<SafeAreaView style={{flex:1,backgroundColor:c.bg}}><Panel uid={uid} role={status.role} c={c} close={()=>setOpen(false)} backRef={back}/></SafeAreaView>}</Modal></View>;
 }
-function Panel({uid,role,c,close}:{uid:string;role:Role;c:Colors;close:()=>void}){
+function Panel({uid,role,c,close,backRef}:{uid:string;role:Role;c:Colors;close:()=>void;backRef:React.MutableRefObject<()=>void>}){
  const client=supabase!;
  const [menu,setMenu]=useState(true),[tab,setTab]=useState<Tab>('stats'),[query,setQuery]=useState(''),[kind,setKind]=useState<'post'|'city'|'community'|'community_post'|'comment'>('post'),[stats,setStats]=useState<Record<string,number|string>>({}),[users,setUsers]=useState<User[]>([]),[reports,setReports]=useState<Report[]>([]),[content,setContent]=useState<Content[]>([]),[reviews,setReviews]=useState<Review[]>([]),[history,setHistory]=useState<History[]>([]),[announcements,setAnnouncements]=useState<Announcement[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[pending,setPending]=useState<Pending|null>(null),[reason,setReason]=useState(''),[title,setTitle]=useState(''),[body,setBody]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[diagnostic,setDiagnostic]=useState(''),[contentEdit,setContentEdit]=useState<{id:string;title:string;body:string}|null>(null),[editReason,setEditReason]=useState('');
  const lock=useRef(false),alive=useRef(true);
@@ -59,14 +62,16 @@ function Panel({uid,role,c,close}:{uid:string;role:Role;c:Colors;close:()=>void}
  const card=[s.card,{borderColor:c.line,backgroundColor:c.card}];
  const ask=(label:string,rpc:string,args:Record<string,unknown>)=>{setReason('');setPending({label,rpc,args});};
  const userAction=(u:User,operation:string,days:number|null=null)=>ask(operation==='suspend'?'Ограничить '+u.display_name:operation==='unsuspend'?'Снять ограничение':operation==='unverify'?'Снять верификацию':'Назначить роль '+roleNames[operation as Role],'kr_admin_user_action',{target_id:u.id,operation,days});
- const tabs:[Tab,string][]=[['stats','Обзор'],['users','Пользователи'],['reports','Жалобы'],['content','Контент'],['entities','Верификация организаций'],['schedule','Отложенные публикации'],...(ranks[role]>=2?[['verify','Верификация'],['history','Журнал'],['announcements','Объявления'],['analytics','Аналитика'],['spam','Антиспам'],['restore','Восстановление']] as [Tab,string][]:[]),...(role==='super_admin'?[['deletion','Заявки на удаление']] as [Tab,string][]:[])];
+ const back=()=>{if(busy)return;if(pending){setPending(null);return;}if(contentEdit){setContentEdit(null);return;}if(!menu){setMenu(true);return;}close();};backRef.current=back;
+ const tabs:[Tab,string][]=[['stats','Обзор'],['users','Пользователи'],['reports','Жалобы'],['content','Контент'],['entities','Верификация организаций'],['schedule','Отложенные публикации'],...(ranks[role]>=2?[['communityStates','Управление сообществами'],['verify','Верификация'],['history','Журнал'],['announcements','Объявления'],['analytics','Аналитика'],['spam','Антиспам'],['restore','Восстановление']] as [Tab,string][]:[]),...(role==='super_admin'?[['deletion','Заявки на удаление']] as [Tab,string][]:[])];
  const labels:Record<string,string>={profiles:'Профили',new_week:'Новые за 7 дней',posts:'Публикации',communities:'Сообщества',city:'Городские записи',suspended:'Ограниченные аккаунты',reports:'Нерассмотренные жалобы',server_time:'Время сервера'};
  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:12,paddingBottom:30}}>
- <View style={s.row}>{heading('Администрирование PRO')}{btn('Закрыть',close)}</View>{text(roleNames[role],true)}
- {menu?<CategoryGroup c={c} title="Разделы управления">{tabs.map(([v,label],i)=><CategoryRow key={v} c={c} icon={(({stats:'grid',users:'communities',reports:'flag',content:'image',verify:'check',entities:'check',history:'refresh',announcements:'bell',analytics:'grid',spam:'shield',restore:'refresh',schedule:'events',deletion:'trash'}) as Record<Tab,IconName>)[v]} label={label} last={i===tabs.length-1} disabled={busy} onPress={()=>{setTab(v);setQuery('');setPending(null);setMenu(false);void run(()=>load(v,0,kind,''));}}/>)}</CategoryGroup>:<>{btn('Разделы управления',()=>{setMenu(true);setPending(null);setContentEdit(null);})}{heading(tabs.find(([v])=>v===tab)?.[1]||'Управление')}</>}
+ <View style={{flexDirection:'row',alignItems:'center',gap:12}}><BackButton c={c} onPress={back}/><View style={{flex:1}}>{heading(menu?'Администрирование PRO':tabs.find(([v])=>v===tab)?.[1]||'Управление')}{text(roleNames[role],true)}</View></View>
+ {menu&&([{title:'Обзор и диагностика',keys:['stats','analytics']},{title:'Пользователи и безопасность',keys:['users','verify','spam','deletion']},{title:'Контент и сообщества',keys:['content','communityStates','reports','entities','restore','schedule']},{title:'Система и журнал',keys:['announcements','history']}] as {title:string;keys:Tab[]}[]).map(g=>{const entries=tabs.filter(([v])=>g.keys.includes(v));return entries.length?<CategoryGroup key={g.title} c={c} title={g.title}>{entries.map(([v,label],i)=><CategoryRow key={v} c={c} icon={({stats:'grid',users:'communities',reports:'flag',content:'image',verify:'check',entities:'check',history:'refresh',announcements:'bell',analytics:'grid',spam:'shield',restore:'refresh',schedule:'events',deletion:'trash',communityStates:'communities'} as Record<Tab,IconName>)[v]} label={label} last={i===entries.length-1} disabled={busy} onPress={()=>{setTab(v);setQuery('');setPending(null);setMenu(false);void run(()=>load(v,0,kind,''));}}/>)}</CategoryGroup>:null;})}
+
  {busy&&<ActivityIndicator color={c.muted}/>} {!!error&&text(error,true)}
  {!menu&&(pending?<View style={card}>{heading(pending.label)}{input('Причина действия (обязательно)',reason,setReason,500,true)}{btn('Подтвердить',()=>void run(async()=>{await call(pending.rpc,{...pending.args,reason_text:reason.trim()});setPending(null);await load();}),true,!validReason(reason))}{btn('Отмена',()=>setPending(null))}</View>:<>
- {btn('Обновить',()=>void run(()=>load()))}
+ {tab!=='communityStates'&&btn('Обновить',()=>void run(()=>load()))}{tab==='communityStates'&&<AdminCommunities c={c}/>}
  {tab==='stats'&&<>{Object.entries(stats).map(([k,v])=><View style={card} key={k}>{text(labels[k]||k,true)}{heading(String(v))}</View>)}{btn('Проверить Auth API',()=>void run(async()=>setDiagnostic(await checkAuthConnection())))}{!!diagnostic&&text(diagnostic,true)}</>}
  {(tab==='users'||tab==='content')&&<>{input('Поиск',query,setQuery,100)}{btn('Найти',()=>void run(()=>load()),true)}</>}
  {tab==='users'&&users.map(u=><View key={u.id} style={card}><BadgeName c={c} name={u.display_name} color={badgeForRole(u.role)} size={20}/>{text('@'+u.username+' · '+roleNames[u.role],true)}{u.suspended&&text('Ограничен '+(u.expires_at?'до '+new Date(u.expires_at).toLocaleString('ru-RU'):'бессрочно'))}
