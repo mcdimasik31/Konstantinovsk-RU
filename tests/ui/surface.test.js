@@ -8,8 +8,8 @@ test('card uses continuous surface and preserves children',()=>{
  render(<View style={style}><Text>Карточка</Text></View>);
  expect(screen.getByText('Карточка')).toBeTruthy();
 });
-test('circles and clipped media remain native',()=>{
- expect(surfacePaint({width:44,height:44,borderRadius:22,backgroundColor:'#222'})).toBeNull();
+test('square controls use squircles and clipped media remain native',()=>{
+ expect(surfacePaint({width:44,height:44,borderRadius:22,backgroundColor:'#222'})).toEqual({color:'#222',radius:22,stroke:undefined});
  expect(surfacePaint({borderRadius:24,overflow:'hidden',backgroundColor:'#222'})).toBeNull();
 });
 test('shared pressable preserves accessibility and actions',()=>{

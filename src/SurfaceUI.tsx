@@ -7,8 +7,8 @@ export type Pressable=React.ComponentRef<typeof NativePressable>;
 type Paint={color:string;radius:number;stroke?:string};
 export function surfacePaint(style:StyleProp<ViewStyle>):Paint|null{
  const s=StyleSheet.flatten(style);
- if(!s||typeof s.borderRadius!=='number'||s.borderRadius<9||typeof s.backgroundColor!=='string'||s.backgroundColor==='transparent'||s.position==='absolute'||s.overflow==='hidden')return null;
- if(typeof s.width==='number'&&typeof s.height==='number'&&s.width===s.height&&s.borderRadius>=s.width/2)return null;
+ if(!s||typeof s.borderRadius!=='number'||s.borderRadius<9||typeof s.backgroundColor!=='string'||s.backgroundColor==='transparent'||s.overflow==='hidden')return null;
+ if(typeof s.width==='number'&&typeof s.height==='number'&&s.width===s.height&&s.width<18)return null;
  if(s.borderTopLeftRadius!==undefined||s.borderTopRightRadius!==undefined||s.borderBottomLeftRadius!==undefined||s.borderBottomRightRadius!==undefined)return null;
  if(s.borderTopWidth!==undefined||s.borderBottomWidth!==undefined||s.borderLeftWidth!==undefined||s.borderRightWidth!==undefined)return null;
  return {color:s.backgroundColor,radius:s.borderRadius,stroke:typeof s.borderColor==='string'&&typeof s.borderWidth==='number'&&s.borderWidth>0?s.borderColor:undefined};

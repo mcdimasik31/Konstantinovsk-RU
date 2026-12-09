@@ -28,5 +28,6 @@ from (values
  ('024_profile_media_purge.sql',to_regprocedure('public.kr_profile_posts(uuid,text,integer)') is not null and to_regprocedure('public.kr_admin_community_purge(uuid,text,boolean)') is not null),
  ('025_personal_posts.sql',to_regprocedure('public.kr_profile_post_create(text,text)') is not null),
  ('026_speed_outbox.sql',to_regprocedure('public.kr_chat_send_once(uuid,text,uuid,uuid,uuid)') is not null),
- ('027_profile_feed_isolation.sql',coalesce(pg_get_functiondef(to_regprocedure('public.kr_news_feed(text,text,integer,text)')) like '%not p.personal_post%',false))
+ ('027_profile_feed_isolation.sql',coalesce(pg_get_functiondef(to_regprocedure('public.kr_news_feed(text,text,integer,text)')) like '%not p.personal_post%',false)),
+ ('028_profile_content_sections.sql',to_regprocedure('public.kr_profile_content_create(text,text,text)') is not null)
 ) as inventory(migration,installed) order by migration;
