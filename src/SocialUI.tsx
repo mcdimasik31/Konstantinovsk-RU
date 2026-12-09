@@ -1,3 +1,4 @@
+import {mediaUrls} from './mediaCache';
 import PagerView from 'react-native-pager-view';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Image,Pressable,ScrollView,View} from 'react-native';
@@ -25,7 +26,7 @@ export function CommunityStats({c,id}:{c:Colors;id:string}){const [stats,setStat
 export function PostGallery({c,id}:{c:Colors;id:string}){
  const [keys,setKeys]=useState<string[]>([]),[urls,setUrls]=useState<string[]>([]),[selected,setSelected]=useState(''),[page,setPage]=useState(0),[loaded,setLoaded]=useState(false),[error,setError]=useState('');
  useEffect(()=>{let alive=true;void socialRpc('kr_post_gallery',{pid:id}).then(v=>{if(alive)setKeys((v||[]) as string[]);}).catch(()=>{});return()=>{alive=false;};},[id]);
- const load=async()=>{if(!supabase)return;setError('');try{const results=await Promise.all(keys.map(k=>supabase!.storage.from('kr-post-media').createSignedUrl(k,120)));if(results.some(r=>r.error||!r.data?.signedUrl))throw Error('media');setUrls(results.map(r=>r.data!.signedUrl));setPage(0);setLoaded(true);}catch{setError('Не удалось загрузить фотографии.');}};
+ const load=async()=>{if(!supabase)return;setError('');try{const results=await mediaUrls('kr-post-media',keys,true);if(keys.some(k=>!results[k]))throw Error('media');setUrls(keys.map(k=>results[k]));setPage(0);setLoaded(true);}catch{setError('Не удалось загрузить фотографии.');}};
  if(!keys.length)return null;
  return <View style={{gap:8}}><ProButton c={c} label={loaded?'Обновить фотографии':'Галерея · ещё '+keys.length+' фото'} onPress={()=>void load()}/>{loaded&&<View style={{gap:6}}><PagerView key={urls.join('|')} style={{height:220,width:'100%'}} initialPage={0} onPageSelected={e=>setPage(e.nativeEvent.position)}>{urls.map((url,i)=><View key={i} collapsable={false} style={{flex:1}}><Pressable style={{flex:1}} accessibilityLabel={'Фото '+(i+2)} onPress={()=>setSelected(url)}><Image source={{uri:url,cache:'reload'}} resizeMode="contain" style={{width:'100%',height:'100%',borderRadius:12,backgroundColor:c.soft}}/></Pressable></View>)}</PagerView><Text style={{color:c.muted,textAlign:'center',fontSize:12}}>{Math.min(page+1,urls.length)} / {urls.length} · Листайте влево или вправо</Text></View>}{!!error&&<Text style={{color:c.muted}}>{error}</Text>}<PhotoViewer c={c} url={selected} open={!!selected} onClose={()=>setSelected('')}/></View>;
 }
