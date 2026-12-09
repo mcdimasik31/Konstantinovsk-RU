@@ -77,10 +77,14 @@ grant execute on function public.kr_push_pref_get_v2(),public.kr_push_pref_set_v
 -- A worker-only RPC enriches already leased jobs without exposing any device token or private data to clients.
 create or replace function public.kr_push_claim_v2()
 returns table(job_id uuid,lease_id uuid,device_token text,notice_id uuid,event_kind text,body text,recipient_id uuid)
-language sql security definer set search_path='' as $$
- select j.job_id,j.lease_id,j.device_token,n.id,n.kind,left(public.kr_notice_body(n.recipient,n.actor,n.kind,n.target_id),350),n.recipient
- from public.kr_push_claim() j join public.kr_push_queue q on q.id=j.job_id and q.lease=j.lease_id join public.kr_notices n on n.id=q.notice_id
-$$;
+language plpgsql security definer set search_path='' as $
+declare j record;
+begin
+ for j in select * from public.kr_push_claim() loop
+ return query select j.job_id,j.lease_id,j.device_token,n.id,n.kind,left(public.kr_notice_body(n.recipient,n.actor,n.kind,n.target_id),350),n.recipient
+ from public.kr_push_queue q join public.kr_notices n on n.id=q.notice_id where q.id=j.job_id and q.lease=j.lease_id and not q.done;
+ end loop;
+end $;
 revoke all on function public.kr_push_claim_v2() from public,anon,authenticated;
 do $$ begin if exists(select 1 from pg_roles where rolname='service_role') then grant execute on function public.kr_push_claim_v2() to service_role;end if;end $$;
 -- Existing chat mute preferences and global quiet hours are enforced by the queue and worker.
