@@ -4,14 +4,17 @@ import type {ViewProps,ViewStyle,StyleProp,PressableProps} from 'react-native';
 import {SquircleBackground} from './Squircle';
 export type View=React.ComponentRef<typeof NativeView>;
 export type Pressable=React.ComponentRef<typeof NativePressable>;
-type Paint={color:string;radius:number;stroke?:string};
+type Paint={color:string;radius:number;stroke?:string;topOnly?:boolean};
 export function surfacePaint(style:StyleProp<ViewStyle>):Paint|null{
  const s=StyleSheet.flatten(style);
- if(!s||typeof s.borderRadius!=='number'||s.borderRadius<9||typeof s.backgroundColor!=='string'||s.backgroundColor==='transparent'||s.overflow==='hidden')return null;
+ if(!s||typeof s.backgroundColor!=='string'||s.backgroundColor==='transparent'||s.overflow==='hidden')return null;
  if(typeof s.width==='number'&&typeof s.height==='number'&&s.width===s.height&&s.width<18)return null;
- if(s.borderTopLeftRadius!==undefined||s.borderTopRightRadius!==undefined||s.borderBottomLeftRadius!==undefined||s.borderBottomRightRadius!==undefined)return null;
+ const topOnly=typeof s.borderTopLeftRadius==='number'&&s.borderTopLeftRadius===s.borderTopRightRadius&&s.borderBottomLeftRadius===undefined&&s.borderBottomRightRadius===undefined&&(!s.borderRadius||s.borderRadius===0);
+ const radius=topOnly?s.borderTopLeftRadius:s.borderRadius;
+ if(typeof radius!=='number'||radius<9)return null;
+ if(!topOnly&&(s.borderTopLeftRadius!==undefined||s.borderTopRightRadius!==undefined||s.borderBottomLeftRadius!==undefined||s.borderBottomRightRadius!==undefined))return null;
  if(s.borderTopWidth!==undefined||s.borderBottomWidth!==undefined||s.borderLeftWidth!==undefined||s.borderRightWidth!==undefined)return null;
- return {color:s.backgroundColor,radius:s.borderRadius,stroke:typeof s.borderColor==='string'&&typeof s.borderWidth==='number'&&s.borderWidth>0?s.borderColor:undefined};
+ return {color:s.backgroundColor,radius,...(topOnly?{topOnly:true}:{}),stroke:typeof s.borderColor==='string'&&typeof s.borderWidth==='number'&&s.borderWidth>0?s.borderColor:undefined};
 }
 export function surfaceStyle(style:StyleProp<ViewStyle>,paint:Paint|null):StyleProp<ViewStyle>{
  return paint?[style,{backgroundColor:'transparent',borderColor:'transparent'}]:style;

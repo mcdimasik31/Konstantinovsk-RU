@@ -18,3 +18,7 @@ test('shared pressable preserves accessibility and actions',()=>{
  fireEvent.press(screen.getByRole('button',{name:'Добавить фото'}));
  expect(press).toHaveBeenCalledTimes(1);
 });
+
+test('bottom sheets use a continuous top edge',()=>{
+ expect(surfacePaint({borderTopLeftRadius:32,borderTopRightRadius:32,backgroundColor:'#222'})).toEqual({color:'#222',radius:32,topOnly:true,stroke:undefined});
+});
