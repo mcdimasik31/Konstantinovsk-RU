@@ -9,3 +9,5 @@ export const mediaKey=(uid:string,id:string,kind:MediaKind)=>uid+'/'+id+'/'+(kin
 export const validComment=(s:string)=>s.trim().length>0&&s.trim().length<=500;
 export const validMediaSize=(size:number)=>Number.isFinite(size)&&size>0&&size<=maxMediaBytes;
 export function textParts(s:string):{text:string;bold:boolean}[]{return s.split(/(\*\*[^*\n]+\*\*)/g).filter(Boolean).map(v=>v.startsWith('**')&&v.endsWith('**')?{text:v.slice(2,-2),bold:true}:{text:v,bold:false});}
+
+export const postReactions=[{key:'like',emoji:'👍',label:'Нравится'},{key:'love',emoji:'❤️',label:'Люблю'},{key:'fire',emoji:'🔥',label:'Огонь'},{key:'laugh',emoji:'😂',label:'Смешно'},{key:'wow',emoji:'😮',label:'Удивление'},{key:'sad',emoji:'😢',label:'Грустно'},{key:'angry',emoji:'😡',label:'Возмущение'},{key:'clap',emoji:'👏',label:'Аплодисменты'}] as const;
