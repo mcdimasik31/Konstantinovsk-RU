@@ -16,8 +16,9 @@ const infoSchema=z.object({version:z.string().regex(/^\d{1,5}\.\d{1,5}\.\d{1,5}$
 export function useDistribution(){
  const offline=useOffline(),[cachedVersion,setCachedVersion]=useState<string|null>(null);
  useEffect(()=>{let alive=true;void readPublicVersion().then(v=>{if(alive)setCachedVersion(v);}).catch(()=>{});return()=>{alive=false;};},[]);
- const query=useQuery({queryKey:['public-distribution'],enabled:!!supabase,queryFn:async()=>{if(!supabase)return null;const {data,error}=await supabase.rpc('kr_distribution_info');if(error)throw error;const info=infoSchema.parse(data);const version=typeof info?.version==='string'?info.version:null;void savePublicVersion(version).catch(()=>{});setCachedVersion(version);return info;},staleTime:60000,refetchInterval:60000,refetchIntervalInBackground:false});
+ const query=useQuery({queryKey:['public-distribution'],enabled:!!supabase,queryFn:async()=>{if(!supabase)return null;const {data,error}=await supabase.rpc('kr_distribution_info');if(error)throw error;const info=infoSchema.parse(data);const version=typeof info?.version==='string'?info.version:null;void savePublicVersion(version).catch(()=>{});return info;},staleTime:60000,refetchInterval:60000,refetchIntervalInBackground:false});
  const {refetch}=query;
+ useEffect(()=>{if(query.isSuccess)setCachedVersion(query.data?.version??null);},[query.isSuccess,query.dataUpdatedAt]);
  const refresh=async()=>{if(supabase)await refetch({cancelRefetch:false});};
  useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state==='active'&&supabase)void refetch({cancelRefetch:false});});return()=>sub.remove();},[refetch]);
  return {info:query.data??null,busy:query.isFetching,error:query.isError,refresh,offline,cachedVersion};
@@ -47,7 +48,7 @@ export function UpdateGate({c,data,ready}:{c:Colors;data:ReturnType<typeof useDi
  lock.current=true;setBusy(true);setMessage('');setProgress(null);
  const uri=FileSystem.cacheDirectory+'konsta-update-'+version+'.apk';
  try{
- if(downloaded?.version===version){await install(downloaded.uri);return;}
+ if(downloaded?.version===version){const previous=await FileSystem.getInfoAsync(downloaded.uri);if(previous.exists&&!previous.isDirectory){setProgress(1);await install(downloaded.uri);return;}setDownloaded(null);}
  await FileSystem.deleteAsync(uri,{idempotent:true});
  const task=FileSystem.createDownloadResumable(url,uri,{},p=>{if(alive.current&&p.totalBytesExpectedToWrite>0)setProgress(Math.max(0,Math.min(1,p.totalBytesWritten/p.totalBytesExpectedToWrite)));});
  const result=await task.downloadAsync();const file=await FileSystem.getInfoAsync(uri);
