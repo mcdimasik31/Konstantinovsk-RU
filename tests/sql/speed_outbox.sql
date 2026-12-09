@@ -5,9 +5,11 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000931',true);
 insert into public.kr_profiles(id,display_name,username,discoverable) values(auth.uid(),'Sender','sender931',true);
 select set_config('test.chat',public.kr_chat_create('Retry test')::text,true);
+select public.kr_chat_draft_set(current_setting('test.chat')::uuid,'One message');
 select set_config('test.first',public.kr_chat_send_once(current_setting('test.chat')::uuid,'One message',null,'00000000-0000-0000-0000-000000000933',auth.uid())::text,true);
 do $$ begin
  if public.kr_chat_send_once(current_setting('test.chat')::uuid,'One message',null,'00000000-0000-0000-0000-000000000933',auth.uid())::text<>current_setting('test.first') then raise exception 'retry returned different ID';end if;
+ if public.kr_chat_draft_get(current_setting('test.chat')::uuid)<>'' then raise exception 'draft not cleared';end if;
  if has_table_privilege('authenticated','public.kr_chat_send_receipts','select') then raise exception 'receipt table exposed';end if;
 end $$;
 reset role;
