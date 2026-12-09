@@ -25,7 +25,7 @@ export async function enqueueText(uid:string,chat:string,body:string,reply:strin
  const token=generation;
  await serially(async()=>{const state=useOutbox.getState();if(owner!==uid||token!==generation||!state.ready)throw Error('outbox-not-ready');
  const next=[...state.items,{id:Crypto.randomUUID(),chat,body:body.trim(),reply,created:Date.now()}];
- parseOutbox(JSON.stringify(next));if(JSON.stringify(next).length>24000)throw Error('outbox-full');
+ if(next.length>20||JSON.stringify(next).length>24000)throw Error('outbox-full');parseOutbox(JSON.stringify(next));
  await persist(uid,next);if(token!==generation||owner!==uid)throw Error('outbox-account');useOutbox.setState({items:next,error:''});});
  void flushOutbox();
 }
@@ -34,7 +34,7 @@ export async function removeFailedText(uid:string,id:string){
 }
 export async function flushOutbox(){
  if(flushing||!supabase||!owner||useNetworkStore.getState().offline||AppState.currentState!=='active'||Date.now()<retryAt)return;
- const uid=owner,token=generation;flushing=true;
+ const uid=owner,token=generation;flushing=true;let again=false;
  try{
  const item=await serially(async()=>{const state=useOutbox.getState();if(token!==generation||!state.ready)return undefined;const next=expireTexts(state.items,Date.now());if(next.some((x,i)=>x!==state.items[i])){await persist(uid,next);if(token!==generation)return undefined;useOutbox.setState({items:next});}return eligibleText(next,Date.now());});
  if(!item||token!==generation||AppState.currentState!=='active'||useNetworkStore.getState().offline)return;
@@ -43,9 +43,9 @@ export async function flushOutbox(){
  if(token!==generation)return;
  if(error&&retryableTextError(error)){retryAt=Date.now()+delay;delay=Math.min(60000,delay*2);return;}
  await serially(async()=>{if(token!==generation)return;const s=useOutbox.getState();const next=error?s.items.map(x=>x.id===item.id?{...x,failed:true}:x):s.items.filter(x=>x.id!==item.id);await persist(uid,next);if(token===generation)useOutbox.setState({items:next,error:error?(error.code==='PGRST202'?'Установите миграцию 026_speed_outbox.sql.':'Сообщение не отправлено. Проверьте доступ к чату.'):''});});
- retryAt=0;delay=2000;
+ retryAt=0;delay=2000;again=true;
  }catch{if(token===generation){retryAt=Date.now()+delay;delay=Math.min(60000,delay*2);}}
- finally{flushing=false;if(token===generation)useOutbox.setState({sending:null});}
+ finally{flushing=false;if(token===generation){useOutbox.setState({sending:null});if(again&&eligibleText(useOutbox.getState().items,Date.now()))void flushOutbox();}}
 }
 export function startOutbox(){
  const auth=supabase?.auth.onAuthStateChange((_event,session)=>changeOwner(session?.user.id??null));
