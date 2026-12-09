@@ -23,5 +23,6 @@ from (values
  ('019_social_design.sql',to_regclass('public.kr_community_preferences') is not null and to_regclass('public.kr_community_reviews') is not null and to_regprocedure('public.kr_admin_push_test(text)') is not null),
  ('020_experience.sql',to_regprocedure('public.kr_profile_identity_guard()') is not null and to_regprocedure('public.kr_banner_list_v2()') is not null and to_regprocedure('public.kr_chat_create_with_friends(text,uuid[])') is not null),
  ('021_release_push.sql',to_regprocedure('public.kr_push_claim_v2()') is not null and to_regprocedure('public.kr_notice_friend_reply(uuid,boolean)') is not null),
- ('022_release_management.sql',to_regprocedure('public.kr_public_profile(uuid)') is not null and to_regprocedure('public.kr_admin_communities(text,text,integer)') is not null)
+ ('022_release_management.sql',to_regprocedure('public.kr_public_profile(uuid)') is not null and to_regprocedure('public.kr_admin_communities(text,text,integer)') is not null),
+ ('023_profile_community_polish.sql',to_regprocedure('public.kr_profile_connections(uuid,text,integer)') is not null and to_regprocedure('public.kr_c_create_auto(text,text,text,text)') is not null and to_regprocedure('public.kr_c_kick(uuid,uuid,text)') is not null)
 ) as inventory(migration,installed) order by migration;
