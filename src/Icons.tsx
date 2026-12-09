@@ -59,7 +59,9 @@ const icons={
   "channel": "megaphone-outline",
   "publicPage": "id-card-outline",
   "unlock": "lock-open-outline",
-  "locate": "locate-outline"
+  "locate": "locate-outline",
+  "archive": "archive-outline",
+  "download": "download-outline"
 } as const satisfies Record<string,Glyph>;
 export type IconName=keyof typeof icons;
 const activeIcons:Partial<Record<IconName,Glyph>>={"home":"home","chat":"chatbubble-ellipses","user":"person-circle","grid":"grid","bell":"notifications","heart":"heart","save":"bookmark","pin":"pin","communities":"people","plus":"add-circle","image":"image","video":"videocam","lock":"lock-closed","shield":"shield-checkmark"};
