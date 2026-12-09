@@ -109,4 +109,26 @@ begin
 end $$;
 revoke all on function public.kr_chat_create_with_friends(text,uuid[]),public.kr_chat_transfer_owner(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.kr_chat_create_with_friends(text,uuid[]),public.kr_chat_transfer_owner(uuid,uuid) to authenticated;
+-- Direct profile is only available to participants; preserve profile visibility and blocks.
+create or replace function public.kr_chat_peer_profile(cid uuid)
+returns jsonb language sql stable security definer set search_path='' as $$
+ select jsonb_build_object('id',p.id,'display_name',p.display_name,'username',p.username,'bio',case when public.kr_can_view(p.id) then p.bio else '' end,'status',case when public.kr_can_view(p.id) then p.status else '' end,'avatar',public.kr_can_view(p.id) and p.avatar,'cover',public.kr_can_view(p.id) and p.cover,'full_profile',public.kr_can_view(p.id),'verified',p.verified)
+ from public.kr_chats c join public.kr_profiles p on p.id=case when c.direct_lo=public.kr_active_uid() then c.direct_hi else c.direct_lo end
+ where c.id=cid and c.kind='direct' and public.kr_chat_access(cid)
+$$;
+revoke all on function public.kr_chat_peer_profile(uuid) from public,anon,authenticated;
+grant execute on function public.kr_chat_peer_profile(uuid) to authenticated;
+-- A new mention in the official chat generates a personal message notification,
+-- but ordinary messages in the official chat still do not fan out.
+create or replace function public.kr_notice_message_trigger()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare recipient_id uuid;
+begin
+ if new.sent_at is null or new.deleted then return new;end if;
+ if tg_op='UPDATE' then if old.sent_at is not null then return new;end if;end if;
+ for recipient_id in select m.user_id from public.kr_chat_members m join public.kr_profiles p on p.id=m.user_id where m.chat_id=new.chat_id and m.user_id<>new.sender and (not public.kr_is_city_chat(new.chat_id) or new.body ~* ('(^|[^a-zA-Z0-9_])@'||p.username||'([^a-zA-Z0-9_]|$)')) order by m.user_id loop
+ perform public.kr_notice_emit(recipient_id,new.sender,'message',new.chat_id,new.id);
+ end loop;return new;
+end $$;
+
 commit;
