@@ -29,6 +29,9 @@ export async function enqueueText(uid:string,chat:string,body:string,reply:strin
  await persist(uid,next);if(token!==generation||owner!==uid)throw Error('outbox-account');useOutbox.setState({items:next,error:''});});
  void flushOutbox();
 }
+export async function retryFailedText(uid:string,id:string){
+ await serially(async()=>{const s=useOutbox.getState(),item=s.items.find(x=>x.id===id&&x.failed);if(owner!==uid||!s.ready||!item||!eligibleText([{...item,failed:false}],Date.now()))return;const token=generation,next=s.items.map(x=>x.id===id?{...x,failed:false}:x);await persist(uid,next);if(token===generation){retryAt=0;delay=2000;useOutbox.setState({items:next,error:''});}});void flushOutbox();
+}
 export async function removeFailedText(uid:string,id:string){
  await serially(async()=>{const s=useOutbox.getState();if(owner!==uid||!s.ready||!s.items.some(x=>x.id===id&&x.failed))return;const token=generation,next=s.items.filter(x=>x.id!==id);await persist(uid,next);if(token===generation)useOutbox.setState({items:next});});
 }
