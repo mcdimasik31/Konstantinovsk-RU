@@ -2,7 +2,7 @@
   "expo": {
     "name": "КОНСТАНТИНОВСК.RU",
     "slug": "konstantinovsk-ru",
-    "version": "0.9.28",
+    "version": "0.9.29",
     "orientation": "portrait",
     "icon": "./assets/icon-polished.png",
     "userInterfaceStyle": "automatic",
