@@ -26,7 +26,11 @@ Deno.serve(async req=>{
  for(let i=0;i<jobs.length;i+=8)await Promise.all(jobs.slice(i,i+8).map(async job=>{
  let outcome:'sent'|'retry'|'invalid'|'failed'='retry';
  try{
- const response=await request('https://fcm.googleapis.com/v1/projects/'+config.project_id+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({message:{token:job.device_token,notification:{title:'КОНСТАНТИНОВСК.RU',body:job.body},data:{kr_notice:'1',notice_id:job.notice_id,event_kind:job.event_kind,recipient_id:job.recipient_id},android:{priority:'HIGH',ttl:'300s',notification:{channel_id:'city',visibility:'PRIVATE',tag:job.notice_id}}}})});
+ const payload={kr_notice:'1',notice_id:job.notice_id,event_kind:job.event_kind,recipient_id:job.recipient_id};
+ // Data-only notification for friend actions is rendered by the Expo Android receiver.
+ // Other events retain native FCM delivery, including when the app is closed.
+ const message=job.event_kind==='friend_request'?{token:job.device_token,data:{...payload,title:'КОНСТАНТИНОВСК.RU',message:job.body,body:JSON.stringify(payload),channelId:'city',categoryId:'kr_friend_request'},android:{priority:'HIGH',ttl:'300s'}}:{token:job.device_token,notification:{title:'КОНСТАНТИНОВСК.RU',body:job.body},data:payload,android:{priority:'HIGH',ttl:'300s',notification:{channel_id:'city',visibility:'PRIVATE',tag:job.notice_id}}};
+ const response=await request('https://fcm.googleapis.com/v1/projects/'+config.project_id+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({message})});
  if(response.ok)outcome='sent';else{const e=await response.json().catch(()=>({}));if(e.error?.details?.some((d:{errorCode?:string})=>d.errorCode==='UNREGISTERED'))outcome='invalid';else if(response.status===400)outcome='failed';}
  }catch{/* retry on network failure */}
  await rpc('kr_push_finish',{job:job.job_id,lease_id:job.lease_id,outcome});counts[outcome]++;
