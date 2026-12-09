@@ -68,6 +68,15 @@ jobs:
               pathlib.Path(os.environ['GITHUB_ENV']).open('a').write('EXPO_PUBLIC_FCM_ENABLED=1\n')
               print('Конфигурация Firebase Android подготовлена.')
           PY
+      - name: Освобождение места для тестового Android APK
+        if: github.ref == 'refs/heads/chat-experience-0.9.23'
+        shell: bash
+        run: |
+          df -h "$GITHUB_WORKSPACE"
+          # These preinstalled SDKs are not used by the Android build.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h "$GITHUB_WORKSPACE"
+          free -h
       - name: Установка зависимостей
         run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - name: Проверка
@@ -100,15 +109,26 @@ jobs:
         run: |
           set -o pipefail
           cd android
+          # Test build targets physical ARM64 phones; other branches remain universal.
+          gradle_args=(--no-daemon --stacktrace --console=plain)
+          if [[ "$GITHUB_REF" == 'refs/heads/chat-experience-0.9.23' ]]; then
+            gradle_args+=(-PreactNativeArchitectures=arm64-v8a --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8')
+          fi
+          df -h .
+          free -h
           log="$(mktemp)"
           trap 'rm -f "$log"' EXIT
           for attempt in 1 2 3; do
             echo "Попытка сборки Gradle: $attempt/3"
-            if ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee "$log"; then
+            if ./gradlew "${gradle_args[@]}" :app:assembleRelease 2>&1 | tee "$log"; then
+              df -h .
               exit 0
             else
               status=${PIPESTATUS[0]}
               if [ "$status" -eq 0 ]; then status=1; fi
+              df -h .
+              df -i .
+              free -h
             fi
             if [ "$attempt" -eq 3 ] || ! grep -Eiq 'Received status code (429|500|502|503|504)|Too Many Requests|Connection (reset|timed out)|Read timed out|Connect timed out' "$log"; then
               exit "$status"
@@ -121,6 +141,19 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
           GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
+      - name: Проверка содержимого APK ARM64
+        if: github.ref == 'refs/heads/chat-experience-0.9.23'
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          apk = pathlib.Path('android/app/build/outputs/apk/release/app-release.apk')
+          with zipfile.ZipFile(apk) as z:
+              abis = {n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}
+              print('APK ABIs:', sorted(abis))
+              assert 'arm64-v8a' in abis, 'ARM64 native libraries missing'
+              assert z.testzip() is None, 'APK archive is corrupted'
+          print('APK bytes:', apk.stat().st_size)
+          PY
       - name: Постоянная подпись и проверка APK
         env:
           ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
@@ -134,6 +167,9 @@ jobs:
               echo '- Firebase Android: подключён (конфигурация проверена).'
             else
               echo '- Firebase Android: не подключён; доступны внутренние уведомления.'
+            fi
+            if [ "$GITHUB_REF" = 'refs/heads/chat-experience-0.9.23' ]; then
+              echo '- Тестовая архитектура: arm64-v8a (64-битные ARM-смартфоны).'
             fi
             echo '- Подпись APK: проверена постоянным сертификатом.'
             echo '- Фактическая доставка Push требует проверки на устройстве.'
