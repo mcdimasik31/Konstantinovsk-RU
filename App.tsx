@@ -39,7 +39,7 @@ import {useStaff} from './src/GovernanceUI';
 import {canPublishHome} from './src/governanceLogic';
 import {ShareResolver} from './src/GovernanceUI';
 import {parseShare} from './src/governanceLogic';
-import {CityAlerts,CityMap,GlobalSearch} from './src/CityProUI';
+import {CityMap,GlobalSearch} from './src/CityProUI';
 import {useActivityPing} from './src/ControlUI';
 import type {Colors,ThemePreference} from './src/designTheme';
 const queryClient=new QueryClient({defaultOptions:{queries:{staleTime:60000,gcTime:300000,retry:1}}});
@@ -85,8 +85,8 @@ function CityShell({c,theme,themeLoaded,onTheme,accent,onAccent}:{c:Colors;theme
  <ScrollView ref={scroll} style={{flex:1}} contentContainerStyle={s.content} refreshControl={tab==='Главная'&&center.uid?<RefreshControl refreshing={refreshing} tintColor={c.text} colors={[c.text]} progressBackgroundColor={c.card} onRefresh={()=>{setRefreshing(true);setRefreshRequest(v=>v+1);}}/>:undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
  <MotionPanel revision={tab+':'+communities+':'+cityService+':'+cityMap} enabled={!reduced} style={{gap:16}}>
  {tab==='Главная'&&<><Distribution c={c} data={distribution} compact/></>}
- {tab==='Главная'&&<><BannerCarousel c={c} uid={center.uid} manage={staff==='admin'||staff==='super_admin'} onCity={()=>go('Сервисы')}/><View style={s.quickRow}>{quick('communities','Сообщества',()=>openService('communities'))}{quick('market','Объявления',()=>openService('market'))}{quick('events','Афиша',()=>openService('events'))}</View>{title('ЛЕНТА','Новости города','Новости и важные события Константиновска')}</>}
- <CityAlerts c={c} visible={tab==='Главная'}/>
+ {tab==='Главная'&&<><BannerCarousel c={c} uid={center.uid} manage={staff==='admin'||staff==='super_admin'} onCity={()=>go('Сервисы')}/><View style={s.quickRow}>{quick('market','Объявления',()=>openService('market'))}{quick('events','Афиша',()=>openService('events'))}</View>{title('ЛЕНТА','Новости города','Новости и важные события Константиновска')}</>}
+
  <View style={{display:tab==='Главная'?'flex':'none'}}><FeedPro colors={c} visible={tab==='Главная'} composeRequest={composeRequest} searchRequest={searchRequest} refreshRequest={refreshRequest} onRefreshDone={()=>setRefreshing(false)} onProfile={()=>setTab('Профиль')}/></View>
  {tab==='Чаты'&&<><ChatPro colors={c} onProfile={()=>setTab('Профиль')} initialChat={chatTarget} onOpened={()=>setChatTarget(null)}/></>}
  {tab==='Сообщества'&&<CommunitiesPro colors={c} initialCommunity={communityTarget} onOpened={()=>setCommunityTarget(null)} onProfile={()=>go('Профиль')}/>}
