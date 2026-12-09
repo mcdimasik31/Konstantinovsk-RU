@@ -12,6 +12,8 @@ import type {Colors} from './designTheme';
 import {CategoryGroup,CategoryRow} from './CategoryUI';
 import {Sheet} from './ExperienceUI';
 import {useAppDialog} from './AppDialog';
+import {Image as ExpoImage} from 'expo-image';
+import {mediaUrl,mediaUrls} from './mediaCache';
 import {ProfilePosts} from './ProfilePosts';
 import {Icon} from './Icons';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -28,13 +30,13 @@ const logo=require('../assets/icon-polished.png');
 const visibilityNames:Record<Visibility,string>={members:'Открытый профиль',friends:'Только друзья',private:'Закрытый профиль'};
 export function ProfileMedia({id,kind,enabled,c,revision=0}:{id:string;kind:'avatar'|'cover';enabled:boolean;c:Colors;revision?:number}){
  const [url,setUrl]=useState<string|null>(null);
- useEffect(()=>{setUrl(null);if(!supabase||!enabled)return;const client=supabase;let alive=true;
-  const refresh=async()=>{try{const {data,error}=await client.storage.from(bucket).createSignedUrl(mediaPath(id,kind),60);if(alive)setUrl(error?null:data?.signedUrl||null);}catch{if(alive)setUrl(null);}};
-  void refresh();const timer=setInterval(()=>void refresh(),45000);
+ useEffect(()=>{setUrl(null);if(!supabase||!enabled)return;let alive=true;
+  const refresh=async(force=false)=>{try{const url=await mediaUrl(bucket,mediaPath(id,kind),force);if(alive)setUrl(url||null);}catch{if(alive)setUrl(null);}};
+  void refresh(revision>0);const timer=setInterval(()=>{if(AppState.currentState==='active')void refresh(true);},45000);
   return()=>{alive=false;clearInterval(timer);};
  },[id,kind,enabled,revision]);
- if(kind==='cover')return url?<Image source={{uri:url,cache:'reload'}} style={s.cover}/>:<View style={[s.cover,{backgroundColor:c.line,justifyContent:'center',alignItems:'center'}]}><Text style={{color:c.muted}}>K.RU</Text></View>;
- return <Image source={url?{uri:url,cache:'reload'}:logo} style={s.avatar}/>;
+ if(kind==='cover')return url?<ExpoImage source={{uri:url}} cachePolicy="memory" contentFit="cover" style={s.cover}/>:<View style={[s.cover,{backgroundColor:c.line,justifyContent:'center',alignItems:'center'}]}><Text style={{color:c.muted}}>K.RU</Text></View>;
+ return <ExpoImage source={url?{uri:url}:logo} cachePolicy="memory" contentFit="cover" style={s.avatar}/>;
 }
 export type ProfileArea='appearance'|'privacy'|'people'|'blocked'|'verification';
 export function ProfilePro({uid,colors:c,area='appearance',initialSection,onOpenChat}:{uid:string;colors:Colors;area?:ProfileArea;initialSection?:Section;onOpenChat?:(id:string)=>void}){
@@ -43,7 +45,7 @@ export function ProfilePro({uid,colors:c,area='appearance',initialSection,onOpen
  const [extra,setExtra]=useState<Extra>(initial),[draft,setDraft]=useState<Extra>(initial),[stats,setStats]=useState<Stats>(counts),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0),[section,setSection]=useState<Section>(initialSection||(area==='blocked'?'blocked':'friends')),[query,setQuery]=useState(''),[rows,setRows]=useState<Person[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[reason,setReason]=useState(''),[queue,setQueue]=useState<Review[]>([]),[reviewOpen,setReviewOpen]=useState(false),[sectionsOpen,setSectionsOpen]=useState(false),[selected,setSelected]=useState<string|null>(null);
  const badges=useBadges('profile',rows.map(p=>p.id),uid);
  const avatarKey=rows.filter(p=>p.avatar&&!p.blocked).map(p=>p.id).sort().join(','),[peopleAvatars,setPeopleAvatars]=useState<{key:string;uid:string;map:Record<string,string>}|null>(null);
- useEffect(()=>{setPeopleAvatars(null);if(!supabase||!avatarKey)return;let alive=true;const client=supabase,ids=avatarKey.split(',');const load=async()=>{if(AppState.currentState!=='active')return;try{const {data,error}=await client.storage.from(bucket).createSignedUrls(ids.map(id=>mediaPath(id,'avatar')),60);if(!alive)return;const byPath=new Map((data||[]).map(v=>[v.path,v.error?'':v.signedUrl||'']));setPeopleAvatars({key:avatarKey,uid,map:Object.fromEntries(ids.map(id=>[id,error?'':byPath.get(mediaPath(id,'avatar'))||'']))});}catch{if(alive)setPeopleAvatars(null);}};void load();const timer=setInterval(()=>void load(),45000);return()=>{alive=false;clearInterval(timer);};},[uid,avatarKey]);
+ useEffect(()=>{setPeopleAvatars(null);if(!supabase||!avatarKey)return;let alive=true;const client=supabase,ids=avatarKey.split(',');const load=async()=>{if(AppState.currentState!=='active')return;try{const urls=await mediaUrls(bucket,ids.map(id=>mediaPath(id,'avatar')));if(!alive)return;setPeopleAvatars({key:avatarKey,uid,map:Object.fromEntries(ids.map(id=>[id,urls[mediaPath(id,'avatar')]||'']))});}catch{if(alive)setPeopleAvatars(null);}};void load();const timer=setInterval(()=>void load(),45000);return()=>{alive=false;clearInterval(timer);};},[uid,avatarKey]);
  const lock=useRef(false),active=useRef(true);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  const client=supabase;
