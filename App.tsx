@@ -30,6 +30,7 @@ import {CategoryGroup,CategoryRow} from './src/CategoryUI';
 import type {Tab} from './src/navigationLogic';
 import {Icon} from './src/Icons';
 import type {IconName} from './src/Icons';
+import {AppDialogProvider} from './src/AppDialog';
 import {ProButton,ToastProvider,useReducedMotion,useToast} from './src/DesignUI';
 import {AccentPicker} from './src/AccentPicker';
 import {BannerCarousel} from './src/BannerCarousel';
@@ -45,7 +46,7 @@ import {useActivityPing} from './src/ControlUI';
 import type {Colors,ThemePreference} from './src/designTheme';
 const queryClient=new QueryClient({defaultOptions:{queries:{staleTime:60000,gcTime:300000,retry:1}}});
 onlineManager.setEventListener(setOnline=>NetInfo.addEventListener(state=>{const offline=state.isConnected===false||state.isInternetReachable===false;useNetworkStore.getState().setOffline(offline);setOnline(!offline);}));
-const logo=require('./assets/icon.png');
+const logo=require('./assets/icon-polished.png');
 const cityGroups=[{title:'Общение и город',keys:['communities','events','ideas']},{title:'Работа и покупки',keys:['market','jobs','business']},{title:'Помощь и справочник',keys:['places','help','lost']}] as const;
 const themeKey='konsta.theme.preference';
 export default function App(){return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><KeyboardProvider><QueryClientProvider client={queryClient}><CityApp/></QueryClientProvider></KeyboardProvider></SafeAreaProvider></GestureHandlerRootView>;}
@@ -56,7 +57,7 @@ function CityApp(){
  const changed=useRef(false),write=useRef(Promise.resolve());
  useEffect(()=>{let alive=true;SecureStore.getItemAsync(themeKey).then(v=>{if(alive&&!changed.current&&isTheme(v))setTheme(v);}).catch(()=>{}).finally(()=>{if(alive)setThemeLoaded(true);});return()=>{alive=false;};},[]);
  const c=accentColors(resolveTheme(theme,sys),accent);
- return <DeviceLockGate c={c}><ToastProvider c={c}><CityShell c={c} theme={theme} themeLoaded={themeLoaded} accent={accent} onAccent={v=>{setAccent(v);void SecureStore.setItemAsync('konsta.accent',v).catch(()=>{});}} onTheme={v=>{changed.current=true;setTheme(v);write.current=write.current.catch(()=>{}).then(()=>SecureStore.setItemAsync(themeKey,v)).catch(()=>{});}}/></ToastProvider></DeviceLockGate>;
+ return <DeviceLockGate c={c}><ToastProvider c={c}><AppDialogProvider c={c}><CityShell c={c} theme={theme} themeLoaded={themeLoaded} accent={accent} onAccent={v=>{setAccent(v);void SecureStore.setItemAsync('konsta.accent',v).catch(()=>{});}} onTheme={v=>{changed.current=true;setTheme(v);write.current=write.current.catch(()=>{}).then(()=>SecureStore.setItemAsync(themeKey,v)).catch(()=>{});}}/></AppDialogProvider></ToastProvider></DeviceLockGate>;
 }
 function CityShell({c,theme,themeLoaded,onTheme,accent,onAccent}:{c:Colors;theme:ThemePreference;themeLoaded:boolean;onTheme:(v:ThemePreference)=>void;accent:string;onAccent:(v:string)=>void}){
  const [tab,setTab]=useState<Tab>('Главная'),[communities,setCommunities]=useState(false),[cityService,setCityService]=useState<CityCategory|null>(null),[composeRequest,setComposeRequest]=useState(0),[searchRequest,setSearchRequest]=useState(0),[notice,setNotice]=useState(false),[splash,setSplash]=useState(true);
