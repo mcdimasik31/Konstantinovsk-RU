@@ -25,5 +25,6 @@ from (values
  ('021_release_push.sql',to_regprocedure('public.kr_push_claim_v2()') is not null and to_regprocedure('public.kr_notice_friend_reply(uuid,boolean)') is not null),
  ('022_release_management.sql',to_regprocedure('public.kr_public_profile(uuid)') is not null and to_regprocedure('public.kr_admin_communities(text,text,integer)') is not null),
  ('023_profile_community_polish.sql',to_regprocedure('public.kr_profile_connections(uuid,text,integer)') is not null and to_regprocedure('public.kr_c_create_auto(text,text,text,text)') is not null and to_regprocedure('public.kr_c_kick(uuid,uuid,text)') is not null),
- ('024_profile_media_purge.sql',to_regprocedure('public.kr_profile_posts(uuid,text,integer)') is not null and to_regprocedure('public.kr_admin_community_purge(uuid,text,boolean)') is not null)
+ ('024_profile_media_purge.sql',to_regprocedure('public.kr_profile_posts(uuid,text,integer)') is not null and to_regprocedure('public.kr_admin_community_purge(uuid,text,boolean)') is not null),
+ ('025_personal_posts.sql',to_regprocedure('public.kr_profile_post_create(text,text)') is not null)
 ) as inventory(migration,installed) order by migration;
