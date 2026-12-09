@@ -11,7 +11,7 @@ async function manifest(key:string):Promise<Manifest|null> {
  try { const m=JSON.parse(raw); return (m.slot===0||m.slot===1)&&Number.isInteger(m.count)&&m.count>0&&m.count<=256&&(m.digest===undefined||typeof m.digest==='string'&&/^[a-f0-9]{64}$/.test(m.digest))?m:null; } catch {return null;}
 }
 async function clearSlot(key:string,m:Manifest|null) { if(m)for(let i=0;i<m.count;i++)await SecureStore.deleteItemAsync(slotKey(key,m.slot,i)); }
-const storage = {
+export const secureStorage = {
  async getItem(key:string) { const m=await manifest(key);if(!m)return null;let result='';for(let i=0;i<m.count;i++){const part=await SecureStore.getItemAsync(slotKey(key,m.slot,i));if(part===null)return null;result+=part;}if(m.digest&&await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,result)!==m.digest)return null;return result; },
  async setItem(key:string,value:string) {
   const previous=await manifest(key);const slot:0|1=previous?.slot===0?1:0;
@@ -29,7 +29,7 @@ function safeKey(value:string) {
  if(value.startsWith('sb_publishable_'))return true;
  return false;
 }
-export const supabase = /^https:\/\/[^\s]+$/.test(url)&&safeKey(key)?createClient(url,key,{auth:{storage,storageKey:'konsta.auth.session',autoRefreshToken:true,persistSession:true,detectSessionInUrl:false,lock:processLock}}):null;
+export const supabase = /^https:\/\/[^\s]+$/.test(url)&&safeKey(key)?createClient(url,key,{auth:{storage:secureStorage,storageKey:'konsta.auth.session',autoRefreshToken:true,persistSession:true,detectSessionInUrl:false,lock:processLock}}):null;
 
 
 // Read-only check of the actual Auth endpoint. No user data, passwords or tokens are sent.
