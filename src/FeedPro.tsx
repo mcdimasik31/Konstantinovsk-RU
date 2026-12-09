@@ -19,6 +19,7 @@ import {longText} from './experienceLogic';
 import {useStaff,useBadges,BadgeName,ShareObject} from './GovernanceUI';
 import {canPublishHome} from './governanceLogic';
 import {PostGallery} from './SocialUI';
+import {postReactions} from './publicationLogic';
 import {newsCategories,alertCategories} from './cityProLogic';
 import {CityAlerts} from './CityProUI';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -107,7 +108,7 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRe
  {!!p.original_id&&<View style={[s.card,{borderColor:c.line}]}>{text('Репост · '+(p.original_author||''),true)}<Rich value={p.original_body||'Медиа или опрос в исходной записи'} c={c}/></View>}
  {p.media!=='none'&&<Attachment entry={p} c={c}/>}{p.media==='image'&&<PostGallery c={c} id={p.id}/>}
  {!!p.poll.length&&<View style={{gap:6}}>{text('Опрос · '+p.votes.reduce((a,b)=>a+Number(b),0)+' голосов'+(p.news_poll_closes_at&&new Date(p.news_poll_closes_at).getTime()<=Date.now()?' · завершён':''),true)}{p.poll.map((opt,i)=><View key={i}>{button((p.my_vote===i+1?'✓ ':'')+opt+' · '+(p.votes[i]||0),()=>act(p,'vote',String(i+1)),p.my_vote===i+1,!!p.news_poll_closes_at&&new Date(p.news_poll_closes_at).getTime()<=Date.now())}</View>)}</View>}
- <View style={{flexDirection:'row',alignItems:'center',gap:2,flexWrap:'wrap'}}>{(['like','love','fire'] as const).map((k,i)=><CompactAction key={k} c={c} label={['Нравится','Люблю','Огонь'][i]} value={['👍','♥','🔥'][i]} disabled={busy} selected={p.my_reaction===k} onPress={()=>{tactile();act(p,p.my_reaction===k?'unreact':'react',k);}}/>)}{text(String(p.reactions),true)}</View>
+ <View style={{flexDirection:'row',alignItems:'center',gap:2,flexWrap:'wrap'}}>{postReactions.map(r=><CompactAction key={r.key} c={c} label={r.label} value={r.emoji} disabled={busy} selected={p.my_reaction===r.key} onPress={()=>{tactile();act(p,p.my_reaction===r.key?'unreact':'react',r.key);}}/>)}{text(String(p.reactions),true)}</View>
  <ContextActions c={c} disabled={busy} leading={<View style={{flexDirection:'row',alignItems:'center',gap:4,flexWrap:'wrap'}}><CompactAction c={c} icon="chat" label="Комментарии" value={String(p.comments)} disabled={busy} onPress={()=>openComments(p)}/><CompactAction c={c} icon="save" label={p.saved?'Убрать из сохранённых':'Сохранить'} selected={p.saved} disabled={busy} onPress={()=>act(p,p.saved?'unsave':'save')}/></View>} items={[...(canPost&&!p.original_id&&p.audience==='members'?[{label:'Репост',icon:'reply',onPress:()=>setDraft({...empty,original:p})} as MenuAction]:[]),...([{label:'Поделиться',icon:'share',onPress:()=>setSharePost(p.id)}] as MenuAction[]),...(p.author_id===uid?[...(canPost?[{label:'Изменить',icon:'edit',onPress:()=>setDraft({...empty,body:p.body,audience:p.audience,editing:p,news:p.news_category||'general',pin:!!p.news_pinned})} as MenuAction]:[]),{label:'Удалить',icon:'trash',danger:true,onPress:()=>remove(p)}] as MenuAction[]:[{label:'Жалоба',icon:'flag',onPress:()=>{setReport(p);setReason('');}}] as MenuAction[])]}/>
  </View>)}
  {more&&button('Загрузить ещё',()=>void run(()=>load(section,query,offset+20)))}</>}
