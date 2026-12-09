@@ -20,6 +20,8 @@ begin
   return receipt.message_id;
  end if;
  mid:=public.kr_chat_send(cid,content,'text',reply);
+ -- Clear only the same saved draft, never a new draft composed on another device.
+ delete from public.kr_chat_drafts d where d.cid=kr_chat_send_once.cid and d.user_id=me and btrim(d.body)=btrim(content);
  insert into public.kr_chat_send_receipts(sender,request_id,chat_id,message_id) values(me,kr_chat_send_once.request_id,cid,mid);
  delete from public.kr_chat_send_receipts where sender=me and created_at<now()-interval '7 days';
  return mid;
