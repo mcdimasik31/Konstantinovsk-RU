@@ -15,6 +15,7 @@ import type {MenuAction} from './ExperienceUI';
 import {BadgeName,useBadges,EntityVerification,ShareObject} from './GovernanceUI';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 import {CityCalendar,CityDetail,CityPolls} from './CityProUI';
+import {mediaUrl} from './mediaCache';
 import {CityAddress} from './CityAddress';
 import type {AddressMatch} from './CityAddress';
 import {galleryKey} from './cityProLogic';
@@ -25,8 +26,8 @@ export const cityCategories:[...{key:CityCategory|'communities';symbol:string;na
 const bucket='kr-city-media';
 function Photo({entry,c,revision}:{entry:Entry;c:Colors;revision:number}){
  const [url,setUrl]=useState(''),[viewer,setViewer]=useState(false);
- useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const {data,error}=await supabase.storage.from(bucket).createSignedUrl(cityMediaKey(entry.author_id,entry.id),60);if(alive)setUrl(error?'':data?.signedUrl||'');};void load().catch(()=>{});const timer=setInterval(()=>void load().catch(()=>{}),45000);return()=>{alive=false;clearInterval(timer);};},[entry.id,entry.author_id,revision]);
- return url?<><Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><ExpoImage source={{uri:url}} cachePolicy="none" contentFit="contain" recyclingKey={url} onError={()=>setUrl('')} style={[s.photo,{backgroundColor:c.line}]}/></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></>:null;
+ useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const signed=await mediaUrl(bucket,cityMediaKey(entry.author_id,entry.id),revision>0);if(alive)setUrl(signed);};void load().catch(()=>{});const timer=setInterval(()=>void load().catch(()=>{}),45000);return()=>{alive=false;clearInterval(timer);};},[entry.id,entry.author_id,revision]);
+ return url?<><Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><ExpoImage source={{uri:url}} cachePolicy="memory" contentFit="contain" recyclingKey={url} onError={()=>setUrl('')} style={[s.photo,{backgroundColor:c.line}]}/></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></>:null;
 }
 export function CityServices({category,colors:c,onProfile,onChat}:{category:CityCategory;colors:Colors;onProfile:()=>void;onChat?:(id:string)=>void}){
  const [uid,setUid]=useState<string|null>(null),[loading,setLoading]=useState(!!supabase);
