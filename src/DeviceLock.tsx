@@ -1,5 +1,6 @@
 import React,{createContext,useContext,useEffect,useRef,useState} from 'react';
-import {AppState,View,ActivityIndicator} from 'react-native';
+import {AppState,ActivityIndicator} from 'react-native';
+import {View} from './SurfaceUI';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import {SafeAreaView} from 'react-native-safe-area-context';

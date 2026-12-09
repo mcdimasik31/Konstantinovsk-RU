@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {View,Pressable,ActivityIndicator,Platform} from 'react-native';
+import {ActivityIndicator,Platform} from 'react-native';
+import {View,Pressable} from './SurfaceUI';
 import * as Location from 'expo-location';
 import {Text,TextInput} from './Typography';
 import {ProButton} from './DesignUI';

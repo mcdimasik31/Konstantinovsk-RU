@@ -1,5 +1,5 @@
 import React from 'react';
-import {Pressable} from 'react-native';
+import {Pressable} from './SurfaceUI';
 import {Icon} from './Icons';
 import type {Colors} from './designTheme';
 export function BackButton({c,onPress,label='Назад',disabled=false}:{c:Colors;onPress:()=>void;label?:string;disabled?:boolean}){

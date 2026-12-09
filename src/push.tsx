@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {AppState,Platform,View} from 'react-native';
+import {AppState,Platform} from 'react-native';
+import {View} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import {CategoryGroup,CategoryRow} from './CategoryUI';
 import * as SecureStore from 'expo-secure-store';

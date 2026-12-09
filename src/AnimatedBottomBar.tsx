@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
-import {StyleSheet,View} from 'react-native';
+import {StyleSheet} from 'react-native';
+import {View} from './SurfaceUI';
 import Animated,{useSharedValue,useAnimatedProps,useAnimatedStyle,withSpring,cancelAnimation,ReduceMotion} from 'react-native-reanimated';
 import {MotionPress} from './MotionUI';
 import {motion} from './motionLogic';

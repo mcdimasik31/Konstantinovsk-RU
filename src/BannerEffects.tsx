@@ -1,5 +1,6 @@
 import React,{useRef} from 'react';
-import {StyleSheet,View} from 'react-native';
+import {StyleSheet} from 'react-native';
+import {View} from './SurfaceUI';
 import {LinearGradient} from 'expo-linear-gradient';
 import {BlurTargetView,BlurView} from 'expo-blur';
 import {Canvas,Circle,Group} from '@shopify/react-native-skia';

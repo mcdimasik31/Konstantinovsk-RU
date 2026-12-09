@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react';
-import {AppState,Image,View,ActivityIndicator} from 'react-native';
+import {AppState,Image,ActivityIndicator} from 'react-native';
+import {View} from './SurfaceUI';
 import {Text} from './Typography';
 import {supabase} from './backend';
 import {Avatar,ProButton} from './DesignUI';

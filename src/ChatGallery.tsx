@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,FlatList,Modal,Pressable,View} from 'react-native';
+import {ActivityIndicator,FlatList,Modal} from 'react-native';
+import {Pressable,View} from './SurfaceUI';
 import * as MediaLibrary from 'expo-media-library';
 import {Image} from 'expo-image';
 import {SafeAreaView} from 'react-native-safe-area-context';

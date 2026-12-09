@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {AppState,Pressable,View,Alert} from 'react-native';
+import {AppState,Alert} from 'react-native';
+import {Pressable,View} from './SurfaceUI';
 import {Image} from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';

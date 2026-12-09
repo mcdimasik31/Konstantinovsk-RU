@@ -1,5 +1,6 @@
 import React,{createContext,useContext,useRef,useState} from 'react';
-import {Modal,ScrollView,View} from 'react-native';
+import {Modal,ScrollView} from 'react-native';
+import {View} from './SurfaceUI';
 import type {AlertButton} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Text} from './Typography';
