@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Animated,BackHandler,Image,Linking,Modal,Pressable,RefreshControl,ScrollView,StatusBar,StyleSheet,useColorScheme,View} from 'react-native';
 import {Text} from './src/Typography';
 import {DeviceLockGate} from './src/DeviceLock';
+import {startOutbox} from './src/textOutbox';
 import {registerMaintenance} from './src/maintenance';
 import LottieView from 'lottie-react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -51,7 +52,7 @@ const cityGroups=[{title:'Общение и город',keys:['communities','eve
 const themeKey='konsta.theme.preference';
 export default function App(){return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider><KeyboardProvider><QueryClientProvider client={queryClient}><CityApp/></QueryClientProvider></KeyboardProvider></SafeAreaProvider></GestureHandlerRootView>;}
 function CityApp(){
- useEffect(()=>{void registerMaintenance().catch(()=>{});},[]);
+ useEffect(()=>{void registerMaintenance().catch(()=>{});return startOutbox();},[]);
  const sys=useColorScheme(),[theme,setTheme]=useState<ThemePreference>('system'),[themeLoaded,setThemeLoaded]=useState(false),[accent,setAccent]=useState('');
  useEffect(()=>{let alive=true;void SecureStore.getItemAsync('konsta.accent').then(v=>{if(alive&&validAccent(v))setAccent(v);}).catch(()=>{});return()=>{alive=false;};},[]);
  const changed=useRef(false),write=useRef(Promise.resolve());
