@@ -18,7 +18,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check web-experiment/site/app.mjs && node --check web-experiment/site/model.mjs && node --check web-experiment/site/ui.mjs && node --test web-experiment/tests/*.test.mjs
+      - run: for file in web-experiment/site/*.mjs; do node --check "$file" || exit; done
+      - run: node --test web-experiment/tests/*.test.mjs
+      - name: Настройка отдельного тестового Supabase
+        env:
+          WEB_LAB_SUPABASE_URL: ${{ vars.WEB_LAB_SUPABASE_URL }}
+          WEB_LAB_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WEB_LAB_SUPABASE_PUBLISHABLE_KEY }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+        run: python3 web-experiment/scripts/configure-server.py
       - uses: actions/upload-artifact@v4
         with:
           name: Konstantinovsk-Web-Lab-HTML
@@ -51,6 +58,12 @@ jobs:
           test -x "$manager"
           "$manager" --sdk_root="$sdk" 'platforms;android-35' 'build-tools;34.0.0' 'build-tools;35.0.0'
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+      - name: Настройка отдельного тестового Supabase
+        env:
+          WEB_LAB_SUPABASE_URL: ${{ vars.WEB_LAB_SUPABASE_URL }}
+          WEB_LAB_SUPABASE_PUBLISHABLE_KEY: ${{ vars.WEB_LAB_SUPABASE_PUBLISHABLE_KEY }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+        run: python3 web-experiment/scripts/configure-server.py
       - run: gradle --no-daemon -p web-experiment/mobile :app:assembleDebug
       - name: Проверка экспериментального APK
         shell: bash
@@ -63,12 +76,12 @@ jobs:
           python3 - "$apk" <<'PY'
           import sys,zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
-              for p in ['index.html','style.css','app.mjs','model.mjs','ui.mjs']:
+              for p in ['index.html','style.css','app.mjs','model.mjs','ui.mjs','backend.mjs','cache.mjs','server-ui.mjs','server-config.mjs']:
                   assert 'assets/'+p in z.namelist(),p
               assert z.testzip() is None
           PY
           mkdir -p web-lab-output
-          cp "$apk" web-lab-output/Konstantinovsk-Web-Lab-0.2.0.apk
+          cp "$apk" web-lab-output/Konstantinovsk-Web-Lab-0.3.0.apk
           cd web-lab-output && sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:

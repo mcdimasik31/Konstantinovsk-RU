@@ -1,13 +1,18 @@
 plugins { id 'com.android.application' }
+def hostFile=rootProject.file('web-lab-host.txt')
+def labHost=hostFile.exists()?hostFile.text.trim():''
+if(labHost && !(labHost ==~ /[a-z0-9]{20}\.supabase\.co/)) throw new GradleException('Invalid Web Lab host')
 android {
+ buildFeatures { buildConfig true }
  namespace 'ru.konstantinovsk.webtest'
  compileSdk 35
  defaultConfig {
   applicationId 'ru.konstantinovsk.webtest'
   minSdk 23
   targetSdk 35
-  versionCode 2
-  versionName '0.2.0-web'
+  versionCode 3
+  buildConfigField 'String','WEB_LAB_HOST','"'+labHost+'"'
+  versionName '0.3.0-web'
  }
  sourceSets { main { assets.srcDirs = ['../../site'] } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

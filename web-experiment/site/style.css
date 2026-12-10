@@ -44,3 +44,5 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom));gap:12px}
 .empty .glyph{width:36px;height:36px;margin:auto;color:var(--muted)}
 @media(max-width:350px){.bottom button{font-size:9px}.bottom button[aria-current=page] .nav-icon{width:47px;height:47px}.brand{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.bottom button .nav-icon{transition:none}}
+
+.server-avatar{width:100%;height:100%;object-fit:cover;border-radius:inherit}.server-media{aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;background:var(--soft);border-radius:16px;color:var(--muted)}.server-media img{object-fit:contain}.server-media,.avatar{overflow:hidden}

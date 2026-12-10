@@ -1,9 +1,9 @@
-export const VERSION='0.2.0';
+export const VERSION='0.3.0';
 export const STORAGE_KEY='konsta-web-lab-v1';
 export const SERVICES=Object.freeze([
  ['market','Объявления','Продажа и обмен','▤'],['jobs','Работа','Вакансии и резюме','▣'],['events','Афиша','События города','◷'],['business','Бизнес','Организации и услуги','⌂'],['places','Полезные адреса','Справочник','◎'],['help','Взаимопомощь','Поддержка земляков','♡'],['lost','Потеряшки','Потерянное и найденное','⌕'],['ideas','Голос города','Инициативы жителей','✓']
 ]);
-export const ROUTES=new Set(['home','chats','chat','menu','friends','profile','communities','community','search','notices','settings',...SERVICES.map(s=>s[0])]);
+export const ROUTES=new Set(['home','chats','chat','menu','friends','profile','communities','community','search','notices','settings','server',...SERVICES.map(s=>s[0])]);
 export function route(value){const v=String(value||'').replace(/^#/,'');return ROUTES.has(v)?v:'home';}
 export const clean=(v,max=3000)=>typeof v==='string'?v.trim().slice(0,max):'';
 export function seed(){return {theme:'system',posts:[{id:'welcome',scope:'home',author:'Городская лента',body:'Добро пожаловать в экспериментальный интерфейс. Здесь будут городские новости и важные события.',category:'Общее',liked:false,saved:false,comments:[]},{id:'community-welcome',scope:'community',author:'Городское общение · демо',body:'Тестовая публикация сообщества. Попробуйте создать свою запись.',category:'Общее',liked:false,saved:false,comments:[]}],messages:[{body:'Привет! Это локальный демонстрационный чат.',own:false}],profile:{name:'Тестовый пользователь',status:'Знакомлюсь с новым интерфейсом'},read:false};}

@@ -15,8 +15,9 @@ public final class MainActivity extends Activity {
  private static final String HOME="https://"+HOST+"/assets/index.html";
  private WebView web;
  private static final Map<String,String> MIME=new java.util.HashMap<>();
- static { MIME.put("index.html","text/html"); MIME.put("style.css","text/css"); MIME.put("app.mjs","text/javascript"); MIME.put("model.mjs","text/javascript"); MIME.put("ui.mjs","text/javascript"); }
+ static { MIME.put("index.html","text/html"); MIME.put("style.css","text/css"); MIME.put("app.mjs","text/javascript"); MIME.put("model.mjs","text/javascript"); MIME.put("ui.mjs","text/javascript"); MIME.put("backend.mjs","text/javascript"); MIME.put("cache.mjs","text/javascript"); MIME.put("server-ui.mjs","text/javascript"); MIME.put("server-config.mjs","text/javascript"); }
  private static boolean local(Uri u){return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getPort()==-1&&u.getUserInfo()==null&&u.getQuery()==null;}
+ private static boolean allowedNetwork(Uri u,WebResourceRequest r){String host=BuildConfig.WEB_LAB_HOST;String path=u.getPath();String method=r.getMethod();return !host.isEmpty()&&"https".equals(u.getScheme())&&host.equals(u.getHost())&&u.getPort()==-1&&u.getUserInfo()==null&&!r.isForMainFrame()&&path!=null&&("GET".equals(method)||"POST".equals(method)||"OPTIONS".equals(method))&&(path.startsWith("/auth/v1/")||path.startsWith("/rest/v1/")||path.startsWith("/storage/v1/object/sign/"));}
  private WebResourceResponse denied(){return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
@@ -38,6 +39,7 @@ public final class MainActivity extends Activity {
    @Override public boolean shouldOverrideUrlLoading(WebView v,String url){Uri u=Uri.parse(url);return !local(u)||!"/assets/index.html".equals(u.getPath());}
    @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
     Uri u=r.getUrl();String path=u.getPath();
+    if(allowedNetwork(u,r))return null;
     if(!local(u)||!"GET".equals(r.getMethod())||path==null||!path.startsWith("/assets/"))return denied();
     String file=path.substring(8);String mime=MIME.get(file);
     if(mime==null)return denied();
