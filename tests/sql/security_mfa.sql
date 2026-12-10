@@ -37,7 +37,7 @@ select set_config('request.jwt.claims','{"session_id":"00000000-0000-0000-0000-0
 do $$ begin
  if public.kr_mfa_required() or not public.kr_is_active() or exists(select 1 from public.kr_security_alerts()) then raise exception 'unrelated account denied or leaked';end if;
 end $$;
-insert into public.kr_profiles(id,display_name,username) values(auth.uid(),'Security reader','securityd02');
+insert into public.kr_profiles(id,display_name,username,discoverable) values(auth.uid(),'Security reader','securityd02',true);
 select public.kr_friend_requests_set(false);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000d01',true);
 select set_config('request.jwt.claims','{"session_id":"00000000-0000-0000-0000-000000000e02","aal":"aal2"}',true);
