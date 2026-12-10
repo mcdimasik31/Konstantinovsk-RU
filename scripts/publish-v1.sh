@@ -31,6 +31,8 @@ assert pathlib.Path(p["filename"]).stat().st_size==p["bytes"]
 PY
 cd ..
 # Build has already verified the permanent signing certificate; the checksum binds the downloaded artifact.
-gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "КОНСТАНТИНОВСК.RU 1.0.0" --notes-file docs/RELEASE_1.0.0.md release-output/Konstantinovsk-RU-1.0.0.apk release-output/SHA256SUMS.txt release-output/build-info.json
+# Keep a stable download alias in every published release.
+cp release-output/Konstantinovsk-RU-1.0.0.apk release-output/Konstantinovsk-RU.apk
+gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "КОНСТАНТИНОВСК.RU 1.0.0" --notes-file docs/RELEASE_1.0.0.md release-output/Konstantinovsk-RU-1.0.0.apk release-output/SHA256SUMS.txt release-output/build-info.json release-output/Konstantinovsk-RU.apk
 gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
 gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,isDraft,tagName

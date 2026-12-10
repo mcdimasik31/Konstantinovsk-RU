@@ -1,0 +1,32 @@
+name: Постоянная ссылка на APK
+on:
+  push:
+    branches: [squircle-pro-0.9.30]
+    paths: ['.github/workflows/stable-download.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  alias:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Добавить постоянное имя к опубликованному APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v1.0.0
+          test "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq Konstantinovsk-RU.apk; then
+            echo 'Постоянный файл уже существует.'
+            exit 0
+          fi
+          mkdir -p alias-output
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir alias-output --pattern Konstantinovsk-RU-1.0.0.apk --pattern SHA256SUMS.txt
+          cd alias-output
+          sha256sum --check SHA256SUMS.txt
+          cp Konstantinovsk-RU-1.0.0.apk Konstantinovsk-RU.apk
+          cmp Konstantinovsk-RU-1.0.0.apk Konstantinovsk-RU.apk
+          gh release upload "$tag" Konstantinovsk-RU.apk --repo "$GITHUB_REPOSITORY"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name=="Konstantinovsk-RU.apk") | .url'
