@@ -38,7 +38,9 @@
         "android.permission.WRITE_CALENDAR",
         "android.permission.WRITE_CONTACTS",
         "android.permission.READ_MEDIA_AUDIO",
-        "android.permission.ACCESS_MEDIA_LOCATION"
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
       ],
       "softwareKeyboardLayoutMode": "resize"
     },
@@ -65,7 +67,7 @@
         {
           "microphonePermission": "Разрешите записывать голосовые сообщения.",
           "enableBackgroundRecording": false,
-          "enableBackgroundPlayback": true
+          "enableBackgroundPlayback": false
         }
       ],
       [
@@ -137,14 +139,6 @@
       ],
       "react-native-compressor",
       "@config-plugins/react-native-webrtc",
-      [
-        "expo-location",
-        {
-          "locationWhenInUsePermission": "Разрешите определить расстояние до городских мест.",
-          "isAndroidBackgroundLocationEnabled": false,
-          "isAndroidForegroundServiceEnabled": false
-        }
-      ],
       [
         "expo-contacts",
         {

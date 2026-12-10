@@ -94,7 +94,6 @@ jobs:
         env:
           CI: '1'
           KONSTA_VERSION_CODE: ${{ github.run_number }}
-          GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
       - name: Кеш зависимостей Gradle
         uses: actions/cache@v4
         with:
@@ -140,7 +139,6 @@ jobs:
         env:
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-          GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
       - name: Проверка содержимого APK ARM64
         if: github.ref == 'refs/heads/chat-experience-0.9.23' || github.ref == 'refs/heads/social-design-0.9.24' || github.ref == 'refs/heads/experience-0.9.25' || github.ref == 'refs/heads/release-pro-0.9.26' || github.ref == 'refs/heads/release-polish-0.9.27' || github.ref == 'refs/heads/speed-design-0.9.28' || github.ref == 'refs/heads/speed-pro-0.9.29' || github.ref == 'refs/heads/squircle-pro-0.9.30'
         run: |
