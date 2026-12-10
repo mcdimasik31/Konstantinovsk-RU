@@ -50,5 +50,6 @@ from (values
  ('046_stories_pro.sql',to_regclass('public.kr_stories') is not null and to_regprocedure('public.kr_story_list()') is not null),
  ('047_community_stories.sql',to_regprocedure('public.kr_story_list_v2(uuid)') is not null and to_regprocedure('public.kr_story_prepare_community(uuid,text,text)') is not null),
  ('048_market_story_tools.sql',to_regprocedure('public.kr_city_list_v2(text,text,text,text,text,integer,boolean,boolean,numeric,numeric)') is not null and to_regprocedure('public.kr_story_cleanup_candidates()') is not null and to_regprocedure('public.kr_story_list_v3(uuid)') is not null),
- ('049_story_security.sql',to_regprocedure('public.kr_story_access_status(uuid)') is not null)
+ ('049_story_security.sql',to_regprocedure('public.kr_story_access_status(uuid)') is not null),
+ ('050_beta_readiness.sql',to_regprocedure('public.kr_admin_beta_readiness()') is not null)
 ) as inventory(migration,installed) order by migration;

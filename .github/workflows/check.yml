@@ -12,6 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node scripts/check-beta-consistency.cjs
       - run: python3 scripts/verify-apk-cert.py --self-test
       - run: npm ci
       - name: Отчёт об уязвимостях зависимостей
