@@ -28,6 +28,7 @@ import {BadgeName,useStaff,ShareObject} from './GovernanceUI';
 import {badgeForRole} from './governanceLogic';
 import {normalizeEmail,normalizeUsername,validEmail,validPassword,validCode,validProfile} from './accountValidation';
 import type {Colors} from './designTheme';
+import {ui} from './designTokens';
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 type Mode='login'|'signup'|'confirm'|'forgot'|'recover'|'newPassword';
 type Profile={display_name:string;username:string;bio:string};
@@ -136,4 +137,4 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  {!!message&&<Text accessibilityLiveRegion="polite" style={{color:c.text,lineHeight:20}}>{message}</Text>}
  </View>{!session&&!loading&&<>{themeContent}{distributionContent}</>}</View>;
 }
-const s=StyleSheet.create({card:{padding:16,borderWidth:1,borderRadius:30,borderCurve:'continuous',elevation:2,gap:14},logo:{width:64,height:64,borderRadius:24},input:{borderWidth:1,borderRadius:24,borderCurve:'continuous',padding:14,fontSize:16},button:{minHeight:46,borderWidth:1,borderRadius:20,alignItems:'center',justifyContent:'center',padding:10}});
+const s=StyleSheet.create({card:{padding:ui.cardPadding,borderWidth:1,borderRadius:ui.cardRadius,borderCurve:'continuous',gap:ui.sectionGap},logo:{width:64,height:64,borderRadius:24},input:{borderWidth:1,borderRadius:24,borderCurve:'continuous',padding:14,fontSize:16},button:{minHeight:ui.buttonHeight,borderWidth:1,borderRadius:ui.buttonRadius,alignItems:'center',justifyContent:'center',padding:10}});
