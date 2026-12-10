@@ -11,6 +11,8 @@ import {BannerEffects} from './BannerEffects';
 import {useReducedMotion,ProButton} from './DesignUI';
 import {Sheet,PhotoViewer} from './ExperienceUI';
 import {supabase} from './backend';
+import {useMediaRefresh} from './mediaRefresh';
+import {useNetworkStore} from './networkStore';
 import type {Colors} from './designTheme';
 type Ad={id:string;title:string;body:string;photo?:boolean;published?:boolean;url?:string};
 const bucket='kr-banner-media';
@@ -18,16 +20,17 @@ const fallback=[{label:'КОНСТАНТИНОВСК.RU',title:'Один гор�
 export function BannerCarousel({c,onCity,manage,uid}:{c:Colors;onCity:()=>void;manage:boolean;uid:string|null}){
  const [index,setIndex]=useState(0),[ads,setAds]=useState<Ad[]>([]),[open,setOpen]=useState(false),[title,setTitle]=useState(''),[body,setBody]=useState(''),[asset,setAsset]=useState<ImagePicker.ImagePickerAsset|null>(null),[viewer,setViewer]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const reduced=useReducedMotion(),generation=useRef(0),loading=useRef(false),lock=useRef(false);
- const load=async()=>{if(!supabase||!uid){setAds([]);return;}if(loading.current)return;loading.current=true;const epoch=generation.current;try{
+ const load=async()=>{if(!supabase||!uid){setAds([]);return;}if(useNetworkStore.getState().offline||AppState.currentState!=='active')return;if(loading.current)return;loading.current=true;const epoch=generation.current;try{
  let r=await supabase.rpc('kr_banner_list_v2');if(r.error?.code==='PGRST202'||r.error?.code==='42883')r=await supabase.rpc('kr_banner_list');if(r.error)throw r.error;
  const rows=(r.data||[]) as Ad[],paths=rows.filter(a=>a.photo&&a.published!==false).map(a=>a.id+'/photo.jpg');
  const urls=paths.length?await supabase.storage.from(bucket).createSignedUrls(paths,120):null;
  if(epoch!==generation.current)return;const byPath=new Map((urls?.data||[]).map(v=>[v.path,v.error?'':v.signedUrl||'']));setAds(rows.map(a=>({...a,url:byPath.get(a.id+'/photo.jpg')||''})));
  }finally{if(epoch===generation.current)loading.current=false;}};
- useEffect(()=>{generation.current++;loading.current=false;setAds([]);setIndex(0);setOpen(false);setViewer('');setAsset(null);setTitle('');setBody('');void load().catch(()=>{});const t=setInterval(()=>{if(AppState.currentState==='active')void load().catch(()=>{});},45000);return()=>{generation.current++;clearInterval(t);};},[uid]);
+ useEffect(()=>{generation.current++;loading.current=false;setAds([]);setIndex(0);setOpen(false);setViewer('');setAsset(null);setTitle('');setBody('');return()=>{generation.current++;};},[uid]);
+ useMediaRefresh(!!uid,uid||'',()=>void load().catch(()=>{}));
  const visible=ads.filter(a=>a.published!==false&&(!a.photo||!!a.url||!!a.title||!!a.body));
  const banners=[...fallback.slice(0,2),...(visible.length?visible.map(a=>({label:'РЕКЛАМА',title:a.title,body:a.body,action:'',url:a.url||''})):fallback.slice(2))];
- useEffect(()=>{const t=setInterval(()=>{if(AppState.currentState==='active'&&!open&&!viewer)setIndex(i=>(i+1)%banners.length);},10000);return()=>clearInterval(t);},[banners.length,open,viewer]);
+ useEffect(()=>{if(reduced||open||viewer||banners.length<2)return;let timer:ReturnType<typeof setInterval>|null=null;const sync=()=>{if(timer!==null)clearInterval(timer);timer=AppState.currentState==='active'?setInterval(()=>setIndex(i=>(i+1)%banners.length),10000):null;};sync();const sub=AppState.addEventListener('change',sync);return()=>{if(timer!==null)clearInterval(timer);sub.remove();};},[banners.length,open,viewer,reduced]);
  const b=banners[index%banners.length];
  const run=async(fn:()=>Promise<void>)=>{if(!supabase||lock.current)return;lock.current=true;setBusy(true);setError('');try{await fn();await load();}catch(e){const x=e as {code?:string;message?:string};setError(x.code==='PGRST202'?'Установите миграцию 020_experience.sql.':x.message||'Действие недоступно');}finally{lock.current=false;setBusy(false);}};
  const pick=()=>void run(async()=>{const p=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[16,9],quality:1,exif:false});if(!p.canceled&&p.assets[0])setAsset(p.assets[0]);});

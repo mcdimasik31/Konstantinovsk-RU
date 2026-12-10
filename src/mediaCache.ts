@@ -2,7 +2,7 @@ import {AppState} from 'react-native';
 import {Image} from 'expo-image';
 import {supabase} from './backend';
 import {recordMediaBatch,recordMediaHits,recordPrefetch} from './performanceStats';
-import {createBatchQueue,recentPrefetch,createPrefetchBudget} from './performanceLogic';
+import {createBatchQueue,recentPrefetch,createPrefetchBudget,signedCacheDeadline} from './performanceLogic';
 import {trimMap} from './mediaPolicyLogic';
 import {mayAutoLoad,useMediaSettings} from './mediaSettings';
 import {useNetworkStore} from './networkStore';
@@ -31,7 +31,7 @@ export async function mediaUrls(bucket:string,paths:string[],force=false):Promis
  const missing=unique.filter(p=>!pending.has(key(bucket,p))&&(force||!((cache.get(key(bucket,p))?.until??0)>now)));
  recordMediaHits(unique.filter(p=>!force&&(cache.get(key(bucket,p))?.until??0)>now).length);
  if(missing.length&&!useNetworkStore.getState().offline){
- for(const p of missing){const k=key(bucket,p);const next=signing.enqueue(token+'\n'+bucket,p).then(url=>{if(token!==epoch)return '';if(url){cache.set(k,{url,until:Date.now()+35000});trimMap(cache,useMediaSettings.getState().limit);}else cache.delete(k);return url;});pending.set(k,next);void next.finally(()=>{if(pending.get(k)===next)pending.delete(k);});}
+ for(const p of missing){const k=key(bucket,p),requestedAt=Date.now();const next=signing.enqueue(token+'\n'+bucket,p).then(url=>{if(token!==epoch)return '';const at=Date.now(),until=signedCacheDeadline(requestedAt,at);if(url&&until>at){cache.set(k,{url,until});trimMap(cache,useMediaSettings.getState().limit);return url;}cache.delete(k);return '';});pending.set(k,next);void next.finally(()=>{if(pending.get(k)===next)pending.delete(k);});}
  }
  for(const p of unique){const k=key(bucket,p),v=cache.get(k);if(v){cache.delete(k);cache.set(k,v);}}
  const rows=await Promise.all(unique.map(async p=>[p,await (pending.get(key(bucket,p))??Promise.resolve(cache.get(key(bucket,p))?.url||''))] as const));

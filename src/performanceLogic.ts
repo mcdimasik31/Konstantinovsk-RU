@@ -32,3 +32,13 @@ export function createPrefetchBudget(maxConcurrent=2){
  let running=0;
  return {tryAcquire(): (()=>void)|null {if(running>=maxConcurrent)return null;running++;let released=false;return ()=>{if(!released){released=true;running--;}};}};
 }
+
+// Shared timer hub: subscribers have independent deadlines, but only one scheduled wakeup.
+export function createRefreshHub(now:()=>number=Date.now){
+ type Job={run:()=>void;interval:number;due:number};const jobs=new Set<Job>();let timer:ReturnType<typeof setTimeout>|null=null,enabled=false;
+ const cancel=()=>{if(timer!==null)clearTimeout(timer);timer=null;};
+ const invoke=(job:Job)=>{job.due=now()+job.interval;try{job.run();}catch{/* One subscriber cannot prevent other refreshes. */}};
+ const schedule=()=>{cancel();if(!enabled||!jobs.size)return;let due=Infinity;for(const job of jobs)due=Math.min(due,job.due);timer=setTimeout(()=>{timer=null;if(!enabled)return;const t=now();for(const job of [...jobs])if(jobs.has(job)&&job.due<=t)invoke(job);schedule();},Math.max(1,due-now()));};
+ return {subscribe(run:()=>void,interval:number){const job={run,interval:Math.max(1000,Number.isFinite(interval)?interval:45000),due:now()};jobs.add(job);if(enabled)invoke(job);schedule();return ()=>{jobs.delete(job);schedule();};},setEnabled(value:boolean){if(value===enabled)return;enabled=value;if(enabled){for(const job of [...jobs])if(jobs.has(job))invoke(job);}schedule();},size:()=>jobs.size};
+}
+export function signedCacheDeadline(requestStarted:number,responseAt:number){return Math.min(requestStarted+50000,responseAt+35000);}

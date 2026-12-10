@@ -5,6 +5,8 @@ import {BackButton} from '../../src/BackButton';
 import {ScreenBoundary} from '../../src/ScreenBoundary';
 import {resolveTheme} from '../../src/designTheme';
 jest.mock('../../src/Icons',()=>({Icon:()=>null}));
+// Native worklets are not available in Jest. Preserve actual button props and events.
+jest.mock('../../src/MotionUI',()=>({MotionPress:require('react-native').Pressable,MotionPanel:require('react-native').View}));
 const c=resolveTheme('dark','dark');
 test('profile back returns to root',()=>{
  const go=jest.fn();

@@ -17,6 +17,7 @@ import {BadgeName,useBadges,EntityVerification,ShareObject} from './GovernanceUI
 import {ProButton,Skeleton,Avatar,EmptyState,useToast} from './DesignUI';
 import {CityCalendar,CityDetail,CityPolls} from './CityProUI';
 import {mediaUrl} from './mediaCache';
+import {useMediaRefresh} from './mediaRefresh';
 import {CityAddress} from './CityAddress';
 import type {AddressMatch} from './CityAddress';
 import {galleryKey} from './cityProLogic';
@@ -26,9 +27,10 @@ type Sort='new'|'price_low'|'price_high'|'date';
 export const cityCategories:[...{key:CityCategory|'communities';symbol:string;name:string;desc:string}[]]=[...(Object.keys(categories) as CityCategory[]).map(key=>({key,...categories[key]})),{key:'communities',symbol:'☷',name:'Сообщества',desc:'Группы по интересам'}];
 const bucket='kr-city-media';
 function Photo({entry,c,revision}:{entry:Entry;c:Colors;revision:number}){
- const [url,setUrl]=useState(''),[viewer,setViewer]=useState(false);
- useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const signed=await mediaUrl(bucket,cityMediaKey(entry.author_id,entry.id),revision>0);if(alive)setUrl(signed);};void load().catch(()=>{});const timer=setInterval(()=>{if(AppState.currentState==='active')void load().catch(()=>{});},45000);return()=>{alive=false;clearInterval(timer);};},[entry.id,entry.author_id,revision]);
- return url?<><Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><ExpoImage source={{uri:url}} cachePolicy="memory" contentFit="contain" recyclingKey={url} onError={()=>setUrl('')} style={[s.photo,{backgroundColor:c.line}]}/></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></>:null;
+ const [asset,setAsset]=useState<{key:string;url:string}|null>(null),[viewer,setViewer]=useState(false),serial=useRef(0),running=useRef(false),force=useRef(false),identity=cityMediaKey(entry.author_id,entry.id)+':'+revision,url=asset?.key===identity?asset.url:'';
+ useEffect(()=>{serial.current++;running.current=false;force.current=revision>0;setAsset(null);setViewer(false);return()=>{serial.current++;};},[identity]);
+ useMediaRefresh(true,identity,()=>{if(!supabase||running.current)return;running.current=true;const ticket=serial.current;void mediaUrl(bucket,cityMediaKey(entry.author_id,entry.id),force.current).then(v=>{if(ticket===serial.current){if(v)force.current=false;setAsset({key:identity,url:v});}}).catch(()=>{}).finally(()=>{if(ticket===serial.current)running.current=false;});});
+ return url?<><Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onPress={()=>setViewer(true)}><ExpoImage source={{uri:url}} cachePolicy="memory" contentFit="contain" recyclingKey={url} onError={()=>{setAsset(null);force.current=true;}} style={[s.photo,{backgroundColor:c.line}]}/></Pressable><PhotoViewer url={url} c={c} open={viewer} onClose={()=>setViewer(false)}/></>:null;
 }
 export function CityServices({category,colors:c,onProfile,onChat}:{category:CityCategory;colors:Colors;onProfile:()=>void;onChat?:(id:string)=>void}){
  const [uid,setUid]=useState<string|null>(null),[loading,setLoading]=useState(!!supabase);

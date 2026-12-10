@@ -11,6 +11,6 @@ export function initMediaSettings(){if(!opening)opening=Promise.all([SecureStore
 let writing=Promise.resolve();
 export async function setMediaMode(mode:MediaMode){await initMediaSettings();if(!validMediaMode(mode))return;const task=writing.then(async()=>{await SecureStore.setItemAsync(key,mode);useMediaSettings.setState({mode,ready:true});});writing=task.catch(()=>{});await task;}
 export function mayAutoLoad(){const {mode,ready}=useMediaSettings.getState(),{offline,network}=useNetworkStore.getState();return autoMediaAllowed(mode,offline,network,ready);}
-export function useAutoMedia(){const {mode,ready}=useMediaSettings(),offline=useNetworkStore(s=>s.offline),network=useNetworkStore(s=>s.network);return autoMediaAllowed(mode,offline,network,ready);}
+export function useAutoMedia(){const mode=useMediaSettings(s=>s.mode),ready=useMediaSettings(s=>s.ready),offline=useNetworkStore(s=>s.offline),network=useNetworkStore(s=>s.network);return autoMediaAllowed(mode,offline,network,ready);}
 
 export async function setLinkLimit(limit:LinkLimit){await initMediaSettings();if(!validLinkLimit(limit))return;const task=writing.then(async()=>{await SecureStore.setItemAsync(limitKey,String(limit));useMediaSettings.setState({limit});});writing=task.catch(()=>{});await task;}
