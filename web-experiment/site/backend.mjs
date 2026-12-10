@@ -10,7 +10,7 @@ export function signedAssetUrl(origin,raw){
  try{const u=new URL(raw.startsWith('/object/sign/')?'/storage/v1'+raw:raw,origin);return u.origin===origin&&u.pathname.startsWith('/storage/v1/object/sign/')&&u.searchParams.has('token')&&!u.username&&!u.password&&!u.hash?u.href:null;}catch{return null;}
 }
 export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(),makeBlob=URL.createObjectURL.bind(URL),dropBlob=URL.revokeObjectURL.bind(URL)}={}){
- const enabled=validConfig(config),cache=createCache({now}),pool=createPool(3),mediaPool=createPool(2),media=new Map(),mediaPending=new Map();
+ const enabled=validConfig(config),cache=createCache({now}),pool=createPool(3),mediaPool=createPool(2),bytePool=createPool(2),media=new Map(),mediaPending=new Map();
  let session=null,epoch=0,refreshTask=null,guardTask=null,guardAt=0,authBusy=false;const controllers=new Set();
  const assertEpoch=e=>{if(e!==epoch)throw Error('Сеанс изменился');};
  function clear(){epoch++;session=null;guardAt=0;guardTask=null;refreshTask=null;cache.clear();for(const c of controllers)c.abort();controllers.clear();for(const x of media.values())dropBlob(x.url);media.clear();mediaPending.clear();}
@@ -43,7 +43,7 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
    assertEpoch(e);await guard();const token=await access();assertEpoch(e);
    const rows=await request('/storage/v1/object/sign/'+bucket,{body:{paths:missing,expiresIn:60},token});
    if(!Array.isArray(rows))return;
-   await Promise.allSettled(rows.filter(r=>missing.includes(r.path)).map(r=>pool(async()=>{
+   await Promise.allSettled(rows.filter(r=>missing.includes(r.path)).map(r=>bytePool(async()=>{
     assertEpoch(e);const u=signedAssetUrl(config.url,r.signedURL||r.signedUrl);if(!u||!new URL(u).pathname.startsWith('/storage/v1/object/sign/'+bucket+'/'))return;
     const b=await request(u,{method:'GET',blob:true});assertEpoch(e);const key=bucket+'/'+r.path;
     if(media.has(key))dropBlob(media.get(key).url);media.set(key,{url:makeBlob(b),at:now()});
@@ -54,6 +54,23 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   for(const p of unique){const key=bucket+'/'+p,v=media.get(key);if(v)result[p]=v.url;}return result;
  }
  function peek(key){return session?cache.peek(key):null;}
- function prefetch(){if(!session)return Promise.resolve([]);return Promise.allSettled(['feed','profile','chats','communities','notices'].map(k=>read(k)));}
+ function prefetch(){
+  if(!session)return Promise.resolve([]);
+  const e=epoch;
+  // Queue critical first-page data before secondary data. Image work is not awaited by navigation.
+  const tasks=['feed','profile','chats','communities','notices'].map(k=>read(k).then(rows=>{
+   if(e!==epoch||!session||!Array.isArray(rows))return rows;
+   if(k==='feed'){
+    void images('kr-profile-media',rows.slice(0,8).map(r=>avatarPath(r.author_id)).filter(Boolean)).catch(()=>{});
+    void images('kr-post-media',rows.filter(r=>r.media==='image').slice(0,4).map(r=>r.media_key)).catch(()=>{});
+   }else if(k==='profile'){
+    const p=rows[0];if(p?.avatar)void images('kr-profile-media',[avatarPath(p.id)].filter(Boolean)).catch(()=>{});
+   }else if(k==='communities'){
+    void images('kr-community-media',rows.filter(r=>r.avatar).slice(0,6).map(r=>avatarPath(r.id)).filter(Boolean)).catch(()=>{});
+   }
+   return rows;
+  }));
+  return Promise.allSettled(tasks);
+ }
  return {enabled,uid:()=>session?.uid||null,login,logout,clear,guard,read,peek,prefetch,images};
 }
