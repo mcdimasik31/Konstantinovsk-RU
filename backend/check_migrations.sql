@@ -43,5 +43,6 @@ from (values
  ('039_community_management.sql',to_regprocedure('public.kr_c_invite_accept(uuid)') is not null and to_regprocedure('public.kr_c_restriction_set(uuid,uuid,integer,text)') is not null),
  ('040_community_reactions.sql',to_regprocedure('public.kr_c_react(uuid,text)') is not null),
  ('041_security_ultra.sql',to_regprocedure('public.kr_session_touch(text,text)') is not null and to_regprocedure('public.kr_my_sessions_v2()') is not null),
- ('042_security_mfa.sql',to_regprocedure('public.kr_mfa_required()') is not null and to_regprocedure('public.kr_security_alerts()') is not null and to_regprocedure('public.kr_friend_requests_set(boolean)') is not null)
+ ('042_security_mfa.sql',to_regprocedure('public.kr_mfa_required()') is not null and to_regprocedure('public.kr_security_alerts()') is not null and to_regprocedure('public.kr_friend_requests_set(boolean)') is not null),
+ ('043_beta_support.sql',to_regprocedure('public.kr_support_create(text,text,text)') is not null and to_regprocedure('public.kr_service_info()') is not null)
 ) as inventory(migration,installed) order by migration;
