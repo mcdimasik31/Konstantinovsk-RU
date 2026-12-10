@@ -45,5 +45,6 @@ from (values
  ('041_security_ultra.sql',to_regprocedure('public.kr_session_touch(text,text)') is not null and to_regprocedure('public.kr_my_sessions_v2()') is not null),
  ('042_security_mfa.sql',to_regprocedure('public.kr_mfa_required()') is not null and to_regprocedure('public.kr_security_alerts()') is not null and to_regprocedure('public.kr_friend_requests_set(boolean)') is not null),
  ('043_beta_support.sql',to_regprocedure('public.kr_support_create(text,text,text)') is not null and to_regprocedure('public.kr_service_info()') is not null),
- ('044_profile_gallery.sql',to_regprocedure('public.kr_profile_posts_v4(uuid,text,integer,boolean,text)') is not null and to_regprocedure('public.kr_profile_photo_albums(uuid,boolean)') is not null)
+ ('044_profile_gallery.sql',to_regprocedure('public.kr_profile_posts_v4(uuid,text,integer,boolean,text)') is not null and to_regprocedure('public.kr_profile_photo_albums(uuid,boolean)') is not null),
+ ('045_publication_retry.sql',to_regprocedure('public.kr_publication_begin(uuid,text,jsonb)') is not null and to_regprocedure('public.kr_publication_finish(uuid)') is not null)
 ) as inventory(migration,installed) order by migration;
