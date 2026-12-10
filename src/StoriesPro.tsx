@@ -17,14 +17,12 @@ import {decode} from 'base64-arraybuffer';
 import {File} from 'expo-file-system';
 import {useVideoPlayer,VideoView} from 'expo-video';
 import type {Colors} from './designTheme';
-import {holdMusic} from './audioFocus';
 import {storyProgress,storyIsLive,storyGroups,storySequence} from './storyPlaybackLogic';
 type Story={id:string;author_id:string;author_name:string;kind:'image'|'video';caption:string;expires_at:string;seen:boolean;my_reaction:string|null;community_id?:string|null;caption_overlay?:boolean};
 type Viewer={display_name:string;seen_at:string;reaction:string|null};
 const bucket='kr-story-media',path=(s:Story)=>s.author_id+'/'+s.id+(s.kind==='image'?'/image.jpg':'/video.mp4');
 async function rpc(name:string,args:Record<string,unknown>={}){if(!supabase)throw Error('Сервер недоступен');const {data,error}=await supabase.rpc(name,args);if(error)throw error;return data;}
 function Clip({url,paused,onReady,onProgress,onEnd}:{url:string;paused:boolean;onReady:()=>void;onProgress:(v:number)=>void;onEnd:()=>void}){
- useEffect(()=>holdMusic(),[]);
  const player=useVideoPlayer(url),callbacks=useRef({onReady,onProgress,onEnd});callbacks.current={onReady,onProgress,onEnd};
  useEffect(()=>{player.timeUpdateEventInterval=.2;const time=player.addListener('timeUpdate',e=>{if(player.duration>0){callbacks.current.onReady();callbacks.current.onProgress(storyProgress(e.currentTime,player.duration));}});const end=player.addListener('playToEnd',()=>callbacks.current.onEnd());return()=>{time.remove();end.remove();};},[player]);
  useEffect(()=>{const sync=()=>{if(paused||AppState.currentState!=='active')player.pause();else player.play();};sync();const sub=AppState.addEventListener('change',sync);return()=>sub.remove();},[player,paused]);

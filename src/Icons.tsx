@@ -1,5 +1,6 @@
 import React from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Svg,{G,Path} from 'react-native-svg';
 type Glyph=React.ComponentProps<typeof Ionicons>['name'];
 const icons={
   "link": "link-outline",
@@ -66,6 +67,7 @@ const icons={
 export type IconName=keyof typeof icons;
 const activeIcons:Partial<Record<IconName,Glyph>>={"home":"home","chat":"chatbubble-ellipses","user":"person-circle","grid":"grid","bell":"notifications","heart":"heart","save":"bookmark","pin":"pin","communities":"people","plus":"add-circle","image":"image","video":"videocam","lock":"lock-closed","shield":"shield-checkmark"};
 export function Icon({name,color,size=22,filled=false}:{name:IconName;color:string;size?:number;filled?:boolean}){
+ if(name==='pin')return <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}><G rotation={35} originX={12} originY={12}><Path d="M8 3h8l-1 2v5l3 3v2H6v-2l3-3V5L8 3Z" fill={filled?color:'none'} stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"/><Path d="M12 15v6" fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round"/></G></Svg>;
  return <Ionicons name={filled?(activeIcons[name]||icons[name]):icons[name]} color={color} size={size}/>;
 }
 export function actionIcon(label:string):IconName|undefined{
