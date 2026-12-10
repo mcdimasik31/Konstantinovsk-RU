@@ -1,8 +1,9 @@
 import {createCache,createPool} from './cache.mjs';
+import {socialRead,socialWrite,publicationPayload,validPublication} from './social.mjs';
 export const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 export function validConfig(c){return !!c&&typeof c.url==='string'&&/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(c.url)&&typeof c.key==='string'&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(c.key);}
 const readCalls={feed:['kr_news_feed',{section:'all',query:'',page_offset:0,news_kind:''}],chats:['kr_chat_list',{}],communities:['kr_c_catalog',{section:'all',query:'',page_offset:0}],notices:['kr_notice_count',{}]};
-const buckets=new Set(['kr-profile-media','kr-community-media','kr-post-media']);
+const buckets=new Set(['kr-profile-media','kr-community-media','kr-post-media','kr-community-post-media']);
 export function avatarPath(id,kind='avatar'){return uuid(id)&&['avatar','cover'].includes(kind)?id+'/'+kind+'.jpg':null;}
 export function safeAssetPath(path){return typeof path==='string'&&path.length<=240&&/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.(?:jpg|jpeg|png)$/i.test(path)&&!path.includes('..');}
 export function signedAssetUrl(origin,raw){
@@ -30,7 +31,7 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
  function parseSession(v){if(!uuid(v?.user?.id)||typeof v.access_token!=='string'||!v.access_token||typeof v.refresh_token!=='string'||!v.refresh_token||!Number.isFinite(Number(v.expires_in))||Number(v.expires_in)<=0)throw Error('Некорректный ответ авторизации');return {uid:v.user.id,access:v.access_token,refresh:v.refresh_token,until:now()+Number(v.expires_in)*1000};}
  async function access(){if(!session)throw Error('Войдите в тестовый аккаунт');if(session.until>now()+30000)return session.access;if(refreshTask)return refreshTask;const e=epoch,old=session;let task;task=request('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:old.refresh}}).then(v=>{assertEpoch(e);const next=parseSession(v);if(next.uid!==old.uid)throw Error('Аккаунт изменился');session=next;guardAt=0;return next.access;}).catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(refreshTask===task)refreshTask=null;});refreshTask=task;return task;}
  async function rpcRaw(name,args,token){return request('/rest/v1/rpc/'+name,{body:args,token});}
- async function guard(force=false){if(!session)throw Error('Войдите в тестовый аккаунт');if(!force&&guardAt&&now()-guardAt<15000&&session.until>now()+30000)return;if(guardTask)return guardTask;const e=epoch;let task;task=(async()=>{const token=await access();assertEpoch(e);const mfa=await rpcRaw('kr_mfa_required',{},token);if(mfa!==false)throw Error('Для этого аккаунта требуется MFA. Web Lab пока не поддерживает второй фактор.');const ok=await rpcRaw('kr_session_touch',{platform_value:'android',version_value:'0.3.0'},token);assertEpoch(e);if(ok!==true)throw Error('Сеанс не подтверждён сервером');guardAt=now();})().catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(guardTask===task)guardTask=null;});guardTask=task;return task;}
+ async function guard(force=false){if(!session)throw Error('Войдите в тестовый аккаунт');if(!force&&guardAt&&now()-guardAt<15000&&session.until>now()+30000)return;if(guardTask)return guardTask;const e=epoch;let task;task=(async()=>{const token=await access();assertEpoch(e);const mfa=await rpcRaw('kr_mfa_required',{},token);if(mfa!==false)throw Error('Для этого аккаунта требуется MFA. Web Lab пока не поддерживает второй фактор.');const ok=await rpcRaw('kr_session_touch',{platform_value:'android',version_value:'0.4.0'},token);assertEpoch(e);if(ok!==true)throw Error('Сеанс не подтверждён сервером');guardAt=now();})().catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(guardTask===task)guardTask=null;});guardTask=task;return task;}
  async function login(email,password){if(authBusy)throw Error('Вход уже выполняется');authBusy=true;clear();const e=epoch;try{const v=await request('/auth/v1/token?grant_type=password',{body:{email,password}});assertEpoch(e);session=parseSession(v);await guard(true);assertEpoch(e);return session.uid;}catch(err){if(e===epoch)clear();throw err;}finally{authBusy=false;}}
  async function logout(){const token=session?.access;clear();if(token)await request('/auth/v1/logout?scope=local',{token}).catch(()=>{});}
  async function read(key,{force=false}={}){if(!session)throw Error('Войдите в тестовый аккаунт');const e=epoch;return cache.read(key,()=>pool(async()=>{assertEpoch(e);await guard(force);assertEpoch(e);const token=await access();assertEpoch(e);try{const result=key==='profile'?await request('/rest/v1/kr_profiles?select=id,display_name,username,status,avatar,cover&id=eq.'+session.uid,{method:'GET',token}):readCalls[key]?await rpcRaw(...readCalls[key],token):null;if(key!=='notices'&&!Array.isArray(result))throw Error('Некорректный ответ сервера');assertEpoch(e);return result;}catch(err){if(e===epoch&&(err.status===401||err.status===403))clear();throw err;}}),{force});}
@@ -54,6 +55,37 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   for(const p of unique){const key=bucket+'/'+p,v=media.get(key);if(v)result[p]=v.url;}return result;
  }
  function peek(key){return session?cache.peek(key):null;}
+ function socialKey(key,params={}){return 'social:'+JSON.stringify(socialRead(key,params));}
+ function peekSocial(key,params={}){return session?cache.peek(socialKey(key,params)):null;}
+ async function query(key,params={},options={}){
+  if(!session)throw Error('Войдите в тестовый аккаунт');
+  const spec=socialRead(key,params),e=epoch;
+  return cache.read(socialKey(key,params),()=>pool(async()=>{
+   assertEpoch(e);await guard(options.force===true);const token=await access();assertEpoch(e);
+   const result=await rpcRaw(spec[0],spec[1],token);assertEpoch(e);
+   if(spec[2]==='array'&&!Array.isArray(result)||spec[2]==='object'&&result!==null&&(!result||typeof result!=='object'||Array.isArray(result)))throw Error('Некорректный ответ сервера');
+   return result;
+  }),options);
+ }
+ let writeTask=null;
+ async function mutation(fn){
+  if(!session)throw Error('Войдите в тестовый аккаунт');
+  if(writeTask)throw Error('Дождитесь завершения предыдущего действия');
+  const e=epoch;let task;
+  task=(async()=>{await guard(true);const token=await access();assertEpoch(e);const result=await fn(token,e);assertEpoch(e);return result;})().finally(()=>{if(e===epoch)cache.clear();if(writeTask===task)writeTask=null;});
+  writeTask=task;return task;
+ }
+ async function act(key,params={}){const [name,args]=socialWrite(key,params);return mutation(token=>rpcRaw(name,args,token));}
+ async function publish(op){
+  if(!op||!uuid(op.id))throw Error('Некорректная операция');
+  const payload=publicationPayload(op.scope,{body:op.payload?.body,id:op.payload?.community,official:op.payload?.official});
+  return mutation(async(token,e)=>{
+   let r=await rpcRaw('kr_publication_begin',{request_value:op.id,scope_value:op.scope,payload_value:payload},token);assertEpoch(e);
+   if(!r?.published){r=await rpcRaw('kr_publication_finish',{request_value:op.id},token);assertEpoch(e);}
+   if(!validPublication(r))throw Error('Публикация не подтверждена сервером');
+   return r.id;
+  });
+ }
  function prefetch(){
   if(!session)return Promise.resolve([]);
   const e=epoch;
@@ -72,5 +104,5 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   }));
   return Promise.allSettled(tasks);
  }
- return {enabled,uid:()=>session?.uid||null,login,logout,clear,guard,read,peek,prefetch,images};
+ return {enabled,uid:()=>session?.uid||null,login,logout,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish};
 }
