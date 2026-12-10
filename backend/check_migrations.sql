@@ -41,5 +41,6 @@ from (values
  ('037_community_media.sql',to_regprocedure('public.kr_c_media_publish(uuid)') is not null and to_regprocedure('public.kr_c_posts_media(uuid,text,boolean,integer,text)') is not null),
  ('038_community_polls.sql',to_regprocedure('public.kr_c_poll_create(uuid,text,text[],boolean)') is not null and to_regprocedure('public.kr_c_kick_history(uuid,integer)') is not null),
  ('039_community_management.sql',to_regprocedure('public.kr_c_invite_accept(uuid)') is not null and to_regprocedure('public.kr_c_restriction_set(uuid,uuid,integer,text)') is not null),
- ('040_community_reactions.sql',to_regprocedure('public.kr_c_react(uuid,text)') is not null)
+ ('040_community_reactions.sql',to_regprocedure('public.kr_c_react(uuid,text)') is not null),
+ ('041_security_ultra.sql',to_regprocedure('public.kr_session_touch(text,text)') is not null and to_regprocedure('public.kr_my_sessions_v2()') is not null)
 ) as inventory(migration,installed) order by migration;
