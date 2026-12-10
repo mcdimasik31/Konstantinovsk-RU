@@ -15,3 +15,5 @@ export function validDate(s:string):boolean {if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||
 export type CityDraft={title:string;description:string;subtype:string;price:string;address:string;date:string;contact:string};
 export function validDraft(cat:CityCategory,d:CityDraft){return Object.prototype.hasOwnProperty.call(categories[cat].types,d.subtype)&&d.title.trim().length>=3&&d.title.length<=100&&d.description.trim().length>=3&&d.description.length<=3000&&d.address.length<=200&&d.contact.length<=200&&(!hasPrice(cat)||!Number.isNaN(parsePrice(d.price)))&&(cat!=='events'||validDate(d.date));}
 export const cityMediaKey=(uid:string,id:string)=>uid+'/'+id+'/image.jpg';
+
+export function marketPriceRange(min:string,max:string):{min:number|null;max:number|null}|null{const a=parsePrice(min),b=parsePrice(max);return Number.isNaN(a)||Number.isNaN(b)||(a!==null&&b!==null&&a>b)?null:{min:a,max:b};}
