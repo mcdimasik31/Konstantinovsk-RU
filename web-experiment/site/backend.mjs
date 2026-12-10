@@ -23,7 +23,7 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
    const headers=blob?{}:{apikey:config.key,Accept:'application/json'};
    if(token)headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';
    const r=await fetcher(target.href,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:c.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
-   if(!r.ok){const e=Error(r.status===401?'Сеанс истёк':r.status===403?'Доступ ограничен':r.status===429?'Слишком много запросов':'Сервер ответил HTTP '+r.status);e.status=r.status;throw e;}
+   if(!r.ok){const e=Error(r.status===401?'Сеанс истёк':r.status===403?'Доступ ограничен':r.status===429?'Слишком много запросов':'Сервер ответил HTTP '+r.status);e.status=r.status;if(!blob){try{const detail=await r.json();if(typeof detail?.code==='string'&&/^[A-Z0-9]{5,8}$/.test(detail.code))e.code=detail.code;}catch{}}throw e;}
    if(blob){const n=Number(r.headers.get('content-length'));if(n>5*1024*1024)throw Error('Изображение слишком большое');const b=await r.blob();if(!/^image\/(jpeg|png|webp)$/.test(b.type)||b.size>5*1024*1024)throw Error('Недопустимое изображение');return b;}
    if(r.status===204)return null;return await r.json();
   }finally{clearTimeout(timer);controllers.delete(c);}
@@ -104,5 +104,13 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   }));
   return Promise.allSettled(tasks);
  }
- return {enabled,uid:()=>session?.uid||null,login,logout,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish};
+ async function publicationStatus(op){
+  if(!session||!op||!uuid(op.id))throw Error('Недопустимая операция');
+  const e=epoch;await guard(true);const token=await access();assertEpoch(e);
+  const r=await rpcRaw('kr_publication_status',{request_value:op.id},token);assertEpoch(e);
+  if(r!==null&&!validPublication(r))throw Error('Состояние публикации не подтверждено');
+  if(r!==null)cache.clear();
+  return r;
+ }
+ return {enabled,uid:()=>session?.uid||null,login,logout,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish,publicationStatus};
 }
