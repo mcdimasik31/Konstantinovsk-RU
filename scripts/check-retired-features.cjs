@@ -11,3 +11,6 @@ for(const file of ['App.tsx',...fs.readdirSync('src').filter(n=>/\.tsx?$/.test(n
  assert.ok(!/from ['"](?:expo-location|react-native-maps|\.\/UrbanMap|\.\/MusicPro|\.\/musicStorage|\.\/musicLogic|\.\/audioFocus)['"]/.test(src),'retired import: '+file);
 }
 console.log('Removed feature checks passed; expo-audio remains for voice messages.');
+
+assert.ok(!/\bStoriesPro\b/.test(fs.readFileSync('App.tsx','utf8')),'Stories must not be mounted on home');
+assert.ok(fs.readFileSync('src/CommunitiesPro.tsx','utf8').includes('<StoriesPro'),'Community stories must remain available');
