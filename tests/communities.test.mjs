@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validCommunity,normalizeSlug,validCommunityPost,canManage,canConfigure,canPublish,communityMediaKey} from '../src/communityLogic.ts';
+import {validCommunity,normalizeSlug,validCommunityPost,canManage,canConfigure,canPublish,communityMediaKey,normalizeCommunitySearch,mergeCommunityPages,communityMemberLabel,communityMembershipLabel} from '../src/communityLogic.ts';
 test('community fields',()=>{assert.equal(normalizeSlug(' CITY_1 '),'city_1');assert.equal(validCommunity('Город','city_1',''),true);assert.equal(validCommunity('Город','город',''),false);assert.equal(validCommunity('X','abc',''),false);});
 test('roles and channel publishing',()=>{assert.equal(canPublish('group','member'),true);assert.equal(canPublish('channel','member'),false);assert.equal(canPublish('page','moderator'),true);assert.equal(canManage('member'),false);assert.equal(canConfigure('moderator'),false);assert.equal(canConfigure('admin'),true);});
 test('community publication and media key',()=>{assert.equal(validCommunityPost(' '),false);assert.equal(validCommunityPost('Город'),true);assert.equal(validCommunityPost('x'.repeat(3001)),false);assert.equal(communityMediaKey('abc','cover'),'abc/cover.jpg');});
+
+test('catalog search accepts addresses with @ and ordinary names',()=>{assert.equal(normalizeCommunitySearch(' @ksp-123 '),'ksp-123');assert.equal(normalizeCommunitySearch('Городские новости'),'Городские новости');assert.equal(normalizeCommunitySearch('@@'),'');});
+test('catalog pages merge by id without duplicates',()=>{assert.deepEqual(mergeCommunityPages([{id:'a',n:1}],[{id:'a',n:2},{id:'b',n:3}]),[{id:'a',n:2},{id:'b',n:3}]);});
+test('member count has correct Russian plural and community category',()=>{assert.equal(communityMemberLabel(1,'group'),'1 участник');assert.equal(communityMemberLabel(22,'channel'),'22 подписчика');assert.equal(communityMemberLabel(111,'page'),'111 подписчиков');assert.equal(communityMemberLabel(0,'group'),'0 участников');});
+test('catalog membership distinguishes requests, roles and non-members',()=>{assert.equal(communityMembershipLabel('pending','member'),'Заявка на рассмотрении');assert.equal(communityMembershipLabel('active','owner'),'Владелец');assert.equal(communityMembershipLabel(null,null),'');assert.equal(communityMembershipLabel('banned','member'),'Доступ ограничен');});
