@@ -36,5 +36,6 @@ from (values
  ('032_messenger_actions.sql',to_regprocedure('public.kr_chat_batch(uuid,uuid[],text,uuid)') is not null and to_regprocedure('public.kr_chat_archive_list()') is not null),
  ('033_messenger_library.sql',to_regprocedure('public.kr_chat_context(uuid,uuid)') is not null and to_regprocedure('public.kr_chat_bookmarks_list(integer)') is not null and to_regprocedure('public.kr_chat_pin_set(uuid,uuid,boolean)') is not null),
  ('034_messenger_timers.sql',to_regprocedure('public.kr_chat_timer_run()') is not null and to_regprocedure('public.kr_chat_schedule(uuid,text,timestamptz)') is not null),
- ('035_messenger_preferences.sql',to_regprocedure('public.kr_chat_personal_set(uuid,text,boolean,integer)') is not null)
+ ('035_messenger_preferences.sql',to_regprocedure('public.kr_chat_personal_set(uuid,text,boolean,integer)') is not null),
+ ('036_community_pro.sql',to_regprocedure('public.kr_c_policy_set(uuid,text,boolean,boolean)') is not null and to_regprocedure('public.kr_c_requests_batch(uuid,uuid[],text)') is not null)
 ) as inventory(migration,installed) order by migration;
