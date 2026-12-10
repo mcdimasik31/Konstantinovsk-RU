@@ -15,7 +15,7 @@ public final class MainActivity extends Activity {
  private static final String HOME="https://"+HOST+"/assets/index.html";
  private WebView web;
  private static final Map<String,String> MIME=new java.util.HashMap<>();
- static { MIME.put("index.html","text/html"); MIME.put("style.css","text/css"); MIME.put("app.mjs","text/javascript"); MIME.put("model.mjs","text/javascript"); }
+ static { MIME.put("index.html","text/html"); MIME.put("style.css","text/css"); MIME.put("app.mjs","text/javascript"); MIME.put("model.mjs","text/javascript"); MIME.put("ui.mjs","text/javascript"); }
  private static boolean local(Uri u){return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getPort()==-1&&u.getUserInfo()==null&&u.getQuery()==null;}
  private WebResourceResponse denied(){return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
  @Override public void onCreate(Bundle b){

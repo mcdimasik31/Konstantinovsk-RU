@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check web-experiment/site/app.mjs && node --check web-experiment/site/model.mjs && node --test web-experiment/tests/*.test.mjs
+      - run: node --check web-experiment/site/app.mjs && node --check web-experiment/site/model.mjs && node --check web-experiment/site/ui.mjs && node --test web-experiment/tests/*.test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: Konstantinovsk-Web-Lab-HTML
@@ -38,13 +38,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - uses: android-actions/setup-android@v3
       - name: Подготовка Android SDK 35
         shell: bash
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          manager="$(command -v sdkmanager || true)"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$manager" ]; then manager="$(command -v sdkmanager || true)"; fi
           if [ -z "$manager" ]; then
             manager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager -print -quit)"
           fi
@@ -63,12 +63,12 @@ jobs:
           python3 - "$apk" <<'PY'
           import sys,zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
-              for p in ['index.html','style.css','app.mjs','model.mjs']:
+              for p in ['index.html','style.css','app.mjs','model.mjs','ui.mjs']:
                   assert 'assets/'+p in z.namelist(),p
               assert z.testzip() is None
           PY
           mkdir -p web-lab-output
-          cp "$apk" web-lab-output/Konstantinovsk-Web-Lab-0.1.0.apk
+          cp "$apk" web-lab-output/Konstantinovsk-Web-Lab-0.2.0.apk
           cd web-lab-output && sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
