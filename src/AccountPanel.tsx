@@ -1,3 +1,4 @@
+import {beginRecovery,clearRecovery,recoveryInProgress,recoveryPending} from './recoveryFlow';
 import {MfaSettings} from './MfaSecurity';
 import {DeviceLockSettings} from './DeviceLock';
 import {useForm,useWatch} from 'react-hook-form';
@@ -50,14 +51,14 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  const [bioOpen,setBioOpen]=useState(false),[bioDraft,setBioDraft]=useState('');
  const mediaMode=useMediaSettings(s=>s.mode),linkLimit=useMediaSettings(s=>s.limit);
  const [page,setPage]=useState<Page>('root'),[avatar,setAvatar]=useState(false),[cover,setCover]=useState(false),[status,setStatus]=useState(''),[counts,setCounts]=useState({friends:0,followers:0,following:0}),[verified,setVerified]=useState(false);
- const recovery=useRef(false),lock=useRef(false);
+ const recovery=useRef(recoveryInProgress()),lock=useRef(false);
  const savedProfile=useRef<Profile>(blank);
  useEffect(()=>{
   if(!supabase)return; const client=supabase;let alive=true;
-  const {data:{subscription}}=client.auth.onAuthStateChange((event,next)=>{if(!alive)return; if(event==='PASSWORD_RECOVERY'){recovery.current=true;setMode('newPassword');}setSession(next);setLoading(false);});
+  const {data:{subscription}}=client.auth.onAuthStateChange((event,next)=>{if(!alive)return; if(event==='PASSWORD_RECOVERY'){if(next?.user.email)beginRecovery(next.user.email);recovery.current=true;setMode('newPassword');}else if(next&&recoveryPending(next.user.email)){recovery.current=true;setMode('newPassword');}else if(event==='SIGNED_OUT'){clearRecovery();recovery.current=false;clearRecovery();}setSession(next);setLoading(false);});
   const update=()=>{if(AppState.currentState==='active')client.auth.startAutoRefresh();else client.auth.stopAutoRefresh();};
   update();const sub=AppState.addEventListener('change',update);
-  client.auth.getSession().then(({data,error})=>{if(alive){if(error)setMessage(explain(error));setSession(data.session);setLoading(false);}}).catch(()=>{if(alive){setMessage('Не удалось восстановить сеанс.');setLoading(false);}});
+  client.auth.getSession().then(({data,error})=>{if(alive){if(error)setMessage(explain(error));if(data.session&&recoveryPending(data.session.user.email)){recovery.current=true;setMode('newPassword');}setSession(data.session);setLoading(false);}}).catch(()=>{if(alive){setMessage('Не удалось восстановить сеанс.');setLoading(false);}});
   return()=>{alive=false;subscription.unsubscribe();sub.remove();client.auth.stopAutoRefresh();};
  },[]);
  const uid=session?.user.id;
@@ -78,19 +79,19 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  const perform=async(fn:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(explain(e));}finally{lock.current=false;setBusy(false);}};
  const submit=()=>perform(async()=>{
   if(!supabase)return;const client=supabase;const address=normalizeEmail(email);
-  if(mode==='newPassword'){if(!validPassword(password))return;const {error}=await client.auth.updateUser({password});if(error)throw error;recovery.current=false;switchMode('login');setMessage('Пароль изменён.');return;}
+  if(mode==='newPassword'){if(!validPassword(password))return;const {error}=await client.auth.updateUser({password});if(error)throw error;recovery.current=false;clearRecovery();switchMode('login');setMessage('Пароль изменён.');return;}
   if(!validEmail(address))return;
   if(mode==='login'){if(!validPassword(password))return;const {error}=await client.auth.signInWithPassword({email:address,password});if(error){if(error.code==='email_not_confirmed'){switchMode('confirm');setMessage('Почта не подтверждена. Введите ранее полученный код или запросите новый.');return;}throw error;}setPassword('');return;}
   if(mode==='signup'){if(!validPassword(password))return;const {data,error}=await client.auth.signUp({email:address,password});if(error)throw error;setPassword('');if(!data.session){switchMode('confirm');setMessage('Введите код из письма.');}return;}
   if(mode==='forgot'){const {error}=await client.auth.resetPasswordForEmail(address);if(error)throw error;switchMode('recover');setMessage('Если аккаунт существует, код отправлен на почту.');return;}
   if(!validCode(code))return;
-  if(mode==='recover')recovery.current=true;
+  if(mode==='recover'){recovery.current=true;beginRecovery(address);}
   const {error}=await client.auth.verifyOtp({email:address,token:code.trim(),type:mode==='recover'?'recovery':'email'});
-  if(error){recovery.current=false;throw error;}
+  if(error){recovery.current=false;clearRecovery();throw error;}
   if(mode==='recover')switchMode('newPassword');else switchMode('login');
  });
  const save=()=>perform(async()=>{if(!supabase||!uid||!profileReady||!validProfile(profile.display_name,profile.username,profile.bio))return;const next={display_name:profile.display_name.trim(),username:normalizeUsername(profile.username),bio:profile.bio.trim()};const {error}=await supabase.from('kr_profiles').upsert({id:uid,...next});if(error)throw error;setProfile(next);savedProfile.current=next;void saveOwnProfile(uid,next).catch(()=>{});setEditing(false);setPage('root');setMessage('Профиль сохранён.');});
- const logout=()=>Alert.alert('Выход','Выйти из аккаунта на этом устройстве?',[{text:'Отмена',style:'cancel'},{text:'Выйти',onPress:()=>{void perform(async()=>{if(!supabase)return;await clearEventReminders().catch(()=>{});await disableDevicePush().catch(()=>{});const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;recovery.current=false;setSession(null);switchMode('login');});}}]);
+ const logout=()=>Alert.alert('Выход','Выйти из аккаунта на этом устройстве?',[{text:'Отмена',style:'cancel'},{text:'Выйти',onPress:()=>{void perform(async()=>{if(!supabase)return;await clearEventReminders().catch(()=>{});await disableDevicePush().catch(()=>{});const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;recovery.current=false;clearRecovery();setSession(null);switchMode('login');});}}]);
  const text=(v:string,muted=false)=><Text style={{color:muted?c.muted:c.text,lineHeight:21}}>{v}</Text>;
  const button=(label:string,action:()=>void,primary=false,disabled=false)=><ProButton c={c} label={label} onPress={action} primary={primary} disabled={busy||disabled}/>;
  const input=(label:string,value:string,change:(v:string)=>void,options:React.ComponentProps<typeof TextInput>={})=><TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={c.muted} value={value} onChangeText={change} editable={!busy} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle}]} {...options}/>;

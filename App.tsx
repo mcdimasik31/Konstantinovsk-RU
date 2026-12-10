@@ -51,7 +51,7 @@ import {ShareResolver} from './src/GovernanceUI';
 import {parseShare,parseInvite} from './src/governanceLogic';
 import {supabase} from './src/backend';
 import {CityMap,GlobalSearch} from './src/CityProUI';
-import {useSessionSecurity} from './src/sessionSecurity';
+import {useSessionSecurity,useSecurityAlerts} from './src/sessionSecurity';
 import {useActivityPing} from './src/ControlUI';
 import type {Colors,ThemePreference} from './src/designTheme';
 const queryClient=new QueryClient({defaultOptions:{queries:{staleTime:60000,gcTime:300000,retry:1}}});
@@ -85,7 +85,7 @@ function CityShell({c,theme,themeLoaded,onTheme,accent,onAccent}:{c:Colors;theme
  const offline=useOffline();
  const center=useNoticeCenter(notice),distribution=useDistribution();
  const staff=useStaff(center.uid),[createOpen,setCreateOpen]=useState(false),[refreshing,setRefreshing]=useState(false),[refreshRequest,setRefreshRequest]=useState(0);
- useActivityPing(center.uid);useSessionSecurity(center.uid);
+ useActivityPing(center.uid);useSessionSecurity(center.uid);useSecurityAlerts(center.uid,toast);
  usePushOpen(id=>{if(!id||!supabase){setNotice(true);return;}void Promise.resolve(supabase.rpc('kr_notice_target',{item:id})).then(({data,error})=>{if(error||!data){setNotice(true);return;}if(data.chat){setNotice(false);openChat(String(data.chat));}else if(data.community){setNotice(false);go('Сообщества');setCommunityTarget(String(data.community));}else if(data.friends){setNotice(false);go('Друзья');setPeopleRequest(v=>v+1);}else if(data.update){setNotice(false);go('Главная');void distribution.refresh();}else setNotice(true);}).catch(()=>setNotice(true));});
  const go=(next:Tab)=>{setRefreshing(false);setChatTarget(null);setCommunityTarget(null);setCityMap(false);if(next==='Сервисы'){setCommunities(false);setCityService(null);}setTab(next);};
  const openService=(key:CityCategory|'communities')=>{if(key==='communities'){go('Сообщества');return;}setCityMap(false);if(key==='market'){go('Маркет');return;}setCommunities(false);setCityService(key);setTab('Сервисы');};

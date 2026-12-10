@@ -61,8 +61,12 @@ returns text language sql stable security definer set search_path='' as $$
  select coalesce((select state from public.kr_deletion_requests where user_id=auth.uid() and public.kr_session_valid() is not false and not public.kr_mfa_required()),'none')
 $$;
 -- Private alerts, retained with session history. No IP or device fingerprint.
-alter table public.kr_session_history add column if not exists reviewed_at timestamptz;
-update public.kr_session_history set reviewed_at=now() where reviewed_at is null;
+do $$ begin
+ if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='kr_session_history' and column_name='reviewed_at') then
+ alter table public.kr_session_history add column reviewed_at timestamptz;
+ update public.kr_session_history set reviewed_at=now();
+ end if;
+end $$;
 create or replace function public.kr_security_alerts()
 returns table(id uuid,platform text,first_seen timestamptz)
 language sql stable security definer set search_path='' as $$

@@ -67,6 +67,7 @@
     "@config-plugins/react-native-webrtc": "14.0.0",
     "@notifee/react-native": "9.1.8",
     "expo-local-authentication": "~55.0.15",
+    "expo-screen-capture": "~55.0.18",
     "zod": "^4.3.6",
     "react-hook-form": "7.71.1",
     "expo-crypto": "~55.0.19",

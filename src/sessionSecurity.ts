@@ -1,4 +1,4 @@
-import {useEffect} from 'react';
+import {useEffect,useRef} from 'react';
 import {AppState,Platform} from 'react-native';
 import {supabase} from './backend';
 import {APP_VERSION} from './technicalLogic';
@@ -9,3 +9,5 @@ export function useSessionSecurity(uid:string|null){useEffect(()=>{const client=
  const check=async()=>{if(!alive||running||AppState.currentState!=='active'||useNetworkStore.getState().offline||Date.now()-last<10000)return;running=true;try{const before=(await client.auth.getSession()).data.session;if(!before||before.user.id!==uid||!alive)return;const valid=await touchSession();last=Date.now();if(valid===false&&alive){const current=(await client.auth.getSession()).data.session;if(alive&&current?.user.id===uid&&current.access_token===before.access_token)await client.auth.signOut({scope:'local'});}}catch{/* Network failures and older servers do not sign users out. */}finally{running=false;}};
  void check();const timer=setInterval(()=>void check(),60000),sub=AppState.addEventListener('change',state=>{if(state==='active'){last=0;void check();}}),network=useNetworkStore.subscribe((state,prev)=>{if(prev.offline&&!state.offline){last=0;void check();}});return()=>{alive=false;clearInterval(timer);sub.remove();network();};
  },[uid]);}
+
+export function useSecurityAlerts(uid:string|null,notify:(message:string)=>void){const callback=useRef(notify);callback.current=notify;useEffect(()=>{const client=supabase;if(!client||!uid)return;let alive=true,busy=false;const seen=new Set<string>();const check=async()=>{if(!alive||busy||AppState.currentState!=='active'||useNetworkStore.getState().offline)return;busy=true;try{const {data,error}=await client.rpc('kr_security_alerts');if(error||!alive)return;const session=(await client.auth.getSession()).data.session;if(!alive||session?.user.id!==uid)return;const rows=Array.isArray(data)?data:[];const fresh=rows.filter(v=>typeof v.id==='string'&&!seen.has(v.id));for(const row of fresh)seen.add(row.id);if(fresh.length)callback.current('Обнаружен новый сеанс. Проверьте раздел «Пароль и безопасность».');}catch{}finally{busy=false;}};void check();const t=setInterval(()=>void check(),60000),sub=AppState.addEventListener('change',s=>{if(s==='active')void check();});return()=>{alive=false;clearInterval(t);sub.remove();};},[uid]);}
