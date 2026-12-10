@@ -5,7 +5,6 @@ import {CompactAction} from './ExperienceUI';
 import {validMediaHeader} from './mediaFormat';
 import {operationError} from './connectionLogic';
 import {useNetworkStore} from './networkStore';
-import {StoriesPro} from './StoriesPro';
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,BackHandler,Image,StyleSheet,ScrollView,Share,AppState} from 'react-native';
 import {Pressable,View} from './SurfaceUI';
@@ -158,7 +157,7 @@ function CommunitySession({uid,c,initialCommunity,onOpened,initialInvite,onInvit
  <View style={{borderRadius:32,borderCurve:'continuous',overflow:'hidden',backgroundColor:c.card}}>
  <View style={{width:'100%',aspectRatio:16/9,backgroundColor:c.soft}}>{active.cover&&<Photo id={active.id} kind="cover" c={c} revision={revision}/>}<View style={{position:'absolute',top:12,left:12,right:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><BackButton c={c} onPress={back}/><Pressable accessibilityLabel="Действия сообщества" accessibilityRole="button" onPress={()=>setActionsOpen(true)} style={{width:44,height:44,borderRadius:15,backgroundColor:c.card,alignItems:'center',justifyContent:'center'}}><Icon name="more" size={25} color={c.text}/></Pressable></View></View>
  <View style={{padding:16,gap:12,marginTop:-44}}><View style={{alignSelf:'flex-start',backgroundColor:c.card,borderRadius:48,borderWidth:4,borderColor:c.card}}>{active.avatar?<Photo id={active.id} kind="avatar" c={c} revision={revision}/>:<Avatar c={c} name={active.name} size={80}/>}</View><BadgeName c={c} name={active.name} color={badges[active.id]} size={23}/>{text('@'+active.slug+' · '+kinds[active.kind],true)}
- {text(communityMemberLabel(active.member_count,active.kind)+' · '+(active.privacy==='open'?'Открытое':'Закрытое'),true)}{text(active.description||'Описание не добавлено')}{active.can_read&&<StoriesPro key={uid+':'+active.id} c={c} uid={uid} visible communityId={active.id} canCreate={active.my_state==='active'&&(active.my_role==='owner'||active.my_role==='admin')}/>}{active.can_read&&!!policy.rules&&<CategoryRow c={c} icon="info" label="Правила сообщества" onPress={()=>setRulesOpen(true)}/>} 
+ {text(communityMemberLabel(active.member_count,active.kind)+' · '+(active.privacy==='open'?'Открытое':'Закрытое'),true)}{text(active.description||'Описание не добавлено')}{active.can_read&&!!policy.rules&&<CategoryRow c={c} icon="info" label="Правила сообщества" onPress={()=>setRulesOpen(true)}/>} 
  {active.can_read&&<CategoryRow c={c} icon="heart" label={prefs?.rating!=null?'Отзывы · '+prefs.rating.toFixed(1)+' / 5':'Отзывы'} value={prefs?String(prefs.review_count):undefined} onPress={openReviews} disabled={busy}/>}
  {active.my_state==='active'?<>{text(roleNames[active.my_role||'member'],true)}</>:active.my_state==='pending'?<>{text('Заявка на рассмотрении')}{button('Отменить заявку',()=>membership('leave'))}</>:button(active.privacy==='closed'?'Подать заявку':active.kind==='group'?'Вступить':'Подписаться',()=>membership('join'),true)}
  <ActionRow maxColumns={2}>{compact('Поделиться',()=>setShareOpen(true))}{compact('Обновить',()=>void run(()=>refresh(active)))}</ActionRow>

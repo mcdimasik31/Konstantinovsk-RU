@@ -8,7 +8,7 @@ assert.equal(lock.version,packageVersion,'package-lock.json version mismatch');
 assert.equal(lock.packages[''].version,packageVersion,'lock root version mismatch');
 assert.equal(read('src/technicalLogic.ts').match(/APP_VERSION='([^']+)'/)?.[1],packageVersion,'APP_VERSION mismatch');
 const migrations=fs.readdirSync('backend').filter(p=>/^\d{3}_.*\.sql$/.test(p)&&!p.endsWith('_cron.sql')).sort();
-const inventory=read('backend/check_migrations.sql'),workflow=read('.github/workflows/sql.yml'),health=read('backend/051_remove_city_map.sql');
+const inventory=read('backend/check_migrations.sql'),workflow=read('.github/workflows/sql.yml'),health=read('backend/052_remove_stories.sql');
 const ordered=workflow.match(/backend\/\d{3}_[a-z0-9_]+\.sql/g)||[];
 assert.deepEqual(ordered,migrations.map(p=>'backend/'+p),'migration order or CI coverage mismatch');
 for(const name of migrations){assert.ok(inventory.includes("'"+name+"'"),'inventory missing '+name);assert.ok(health.includes("'"+name+"'"),'readiness missing '+name);}
