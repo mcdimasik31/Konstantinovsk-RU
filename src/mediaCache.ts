@@ -3,13 +3,15 @@ import {Image} from 'expo-image';
 import {supabase} from './backend';
 import {recordMediaBatch,recordMediaHits,recordPrefetch} from './performanceStats';
 import {createBatchQueue,recentPrefetch} from './performanceLogic';
-import {mayAutoLoad} from './mediaSettings';
+import {trimMap} from './mediaPolicyLogic';
+import {mayAutoLoad,useMediaSettings} from './mediaSettings';
 import {useNetworkStore} from './networkStore';
 // Only short-lived, authorized URLs and in-memory bitmaps. Never persist credentials or private photos.
 type Cached={url:string;until:number};
 const cache=new Map<string,Cached>(),pending=new Map<string,Promise<string>>();
 let owner:string|null|undefined,epoch=0;
 const prefetched=new Map<string,number>();
+useMediaSettings.subscribe((state,previous)=>{if(state.limit!==previous.limit)trimMap(cache,state.limit);});
 const signing=createBatchQueue(async(group,paths)=>{const index=group.indexOf('\n'),token=Number(group.slice(0,index)),bucket=group.slice(index+1);if(token!==epoch||!owner||!supabase||useNetworkStore.getState().offline)return {};recordMediaBatch(paths.length);const {data,error}=await supabase.storage.from(bucket).createSignedUrls(paths,60);if(error||token!==epoch)return {};return Object.fromEntries((data||[]).filter(v=>v.path&&!v.error&&v.signedUrl).map(v=>[v.path!,v.signedUrl!]));});
 function prune(){const now=Date.now();for(const [k,v] of cache)if(v.until<=now)cache.delete(k);}
 AppState.addEventListener('change',state=>{if(state==='active')prune();});
@@ -27,8 +29,9 @@ export async function mediaUrls(bucket:string,paths:string[],force=false):Promis
  const missing=unique.filter(p=>!pending.has(key(bucket,p))&&(force||!((cache.get(key(bucket,p))?.until??0)>now)));
  recordMediaHits(unique.filter(p=>!force&&(cache.get(key(bucket,p))?.until??0)>now).length);
  if(missing.length&&!useNetworkStore.getState().offline){
- for(const p of missing){const k=key(bucket,p);const next=signing.enqueue(token+'\n'+bucket,p).then(url=>{if(token!==epoch)return '';if(url){cache.set(k,{url,until:now+35000});while(cache.size>240){const first=cache.keys().next().value;if(first===undefined)break;cache.delete(first);}}else cache.delete(k);return url;});pending.set(k,next);void next.finally(()=>{if(pending.get(k)===next)pending.delete(k);});}
+ for(const p of missing){const k=key(bucket,p);const next=signing.enqueue(token+'\n'+bucket,p).then(url=>{if(token!==epoch)return '';if(url){cache.set(k,{url,until:now+35000});trimMap(cache,useMediaSettings.getState().limit);}else cache.delete(k);return url;});pending.set(k,next);void next.finally(()=>{if(pending.get(k)===next)pending.delete(k);});}
  }
+ for(const p of unique){const k=key(bucket,p),v=cache.get(k);if(v){cache.delete(k);cache.set(k,v);}}
  const rows=await Promise.all(unique.map(async p=>[p,await (pending.get(key(bucket,p))??Promise.resolve(cache.get(key(bucket,p))?.url||''))] as const));
  return token===epoch?Object.fromEntries(rows):{};
 }

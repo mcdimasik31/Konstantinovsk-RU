@@ -22,6 +22,7 @@ import {useStaff,useBadges,BadgeName,ShareObject} from './GovernanceUI';
 import {canPublishHome} from './governanceLogic';
 import {PostGallery} from './SocialUI';
 import {CommentRow} from './CommentUI';
+import {mountFeedCard} from './performanceStats';
 import {useAutoMedia} from './mediaSettings';
 import {mediaUrl,warmImages} from './mediaCache';
 import {postReactions} from './publicationLogic';
@@ -112,7 +113,7 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRe
  {ready&&!rows.length&&!busy&&<EmptyState c={c} icon="chat" title="Здесь пока тихо" description="Поделись первой историей или загляни в городские сообщества."/>}
  {!ready&&!busy&&button('Загрузить ленту',()=>void run(()=>load()))}
  </> }</View>;
- const renderPost=({item:p}:{item:Entry})=><View style={boxStyle}>
+ const renderPost=({item:p}:{item:Entry})=><View style={boxStyle}><FeedCardTracker/>
  <View style={s.row}><Avatar c={c} name={p.author_name}/><View style={{flex:1}}><BadgeName c={c} name={p.author_name} color={badges[p.author_id]}/><Text style={{color:c.muted,fontSize:ui.caption,lineHeight:18}}>@{p.username}</Text><Text style={{color:c.muted,fontSize:ui.caption,lineHeight:18}}>{new Date(p.published_at).toLocaleString('ru-RU')}{p.edited?' · изменено':''}</Text></View></View>
  {text((p.news_pinned?'Закреплено · ':'')+(newsCategories[p.news_category]||'Общее'),true)}{!!p.body&&<Rich value={p.body} c={c}/>}
  {!!p.original_id&&<View style={[s.card,{borderColor:c.line}]}>{text('Репост · '+(p.original_author||''),true)}<Rich value={p.original_body||'Медиа или опрос в исходной записи'} c={c}/></View>}
@@ -143,5 +144,6 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRe
  <Modal visible={!!report} animationType="slide" onRequestClose={()=>{if(!busy)setReport(null);}}><View style={[s.modal,{backgroundColor:c.bg,padding:20,gap:12}]}>{text('Причина жалобы')}{input('Опишите нарушение',reason,setReason,500,true)}{button('Отправить жалобу',()=>void run(async()=>{if(!client||!report)return;const {error:e}=await client.rpc('kr_post_action',{pid:report.id,operation:'report',value:reason});if(e)throw e;setReport(null);alert('Жалоба принята');}),true,reason.trim().length<5)}{!!error&&text(error,true)}{button('Отмена',()=>setReport(null))}</View></Modal>
  </View>;
 }
+function FeedCardTracker(){useEffect(()=>mountFeedCard(),[]);return null;}
 function FeedSeparator(){return <View style={{height:12}}/>;}
 const s=StyleSheet.create({card:{borderWidth:1,borderRadius:ui.cardRadius,borderCurve:'continuous',padding:ui.cardPadding,gap:ui.sectionGap},row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7},button:{minHeight:44,borderWidth:1,borderRadius:16,paddingHorizontal:12,paddingVertical:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:24,borderCurve:'continuous',padding:14,fontSize:16},media:{width:'100%',height:260,borderRadius:24,backgroundColor:'#151515'},modal:{flex:1,paddingTop:36}});
