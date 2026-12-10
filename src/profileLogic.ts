@@ -13,3 +13,13 @@ export function friendAction(state:FriendState):{operation:string;label:string}{
  if(state==='friend')return {operation:'remove_friend',label:'Удалить из друзей'};
  return {operation:'request_friend',label:'Добавить в друзья'};
 }
+
+export type ProfileConnection={id:string;display_name:string;username:string;avatar:boolean};
+export function mergeConnections(previous:ProfileConnection[],next:ProfileConnection[]):ProfileConnection[]{
+ return Array.from(new Map([...previous,...next].map(person=>[person.id,person])).values());
+}
+export function filterConnections(people:ProfileConnection[],query:string):ProfileConnection[]{
+ const normalized=query.trim().toLowerCase().replace(/^@+/,'');
+ if(!normalized)return people;
+ return people.filter(person=>person.display_name.toLowerCase().includes(normalized)||person.username.toLowerCase().includes(normalized));
+}
