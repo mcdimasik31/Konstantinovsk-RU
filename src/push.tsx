@@ -7,6 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import notifee,{AndroidImportance,AndroidVisibility,AuthorizationStatus} from '@notifee/react-native';
 import {supabase} from './backend';
+import {useNetworkStore} from './networkStore';
 import {ProButton} from './DesignUI';
 import type {Colors} from './designTheme';
 export const pushConfigured=Platform.OS==='android'&&process.env.EXPO_PUBLIC_FCM_ENABLED==='1';
@@ -14,9 +15,10 @@ const preference='konsta.push.account',tokenKey='konsta.push.device';
 let serial:Promise<unknown>=Promise.resolve(),generation=0;
 const sequence=<T,>(fn:()=>Promise<T>):Promise<T>=>{const p=serial.catch(()=>{}).then(fn);serial=p.catch(()=>{});return p;};
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldPlaySound:true,shouldSetBadge:false,shouldShowBanner:true,shouldShowList:true})});
-async function register(uid:string,ask:boolean){
+async function register(uid:string,ask:boolean,requireOptIn=false){
  const ticket=generation;return sequence(async()=>{
  if(!pushConfigured||!supabase||ticket!==generation)return false;
+ if(requireOptIn&&await SecureStore.getItemAsync(preference)!==uid)return false;
  const check=async()=>{const {data}=await supabase!.auth.getSession();return ticket===generation&&data.session?.user.id===uid;};
  if(!await check())return false;
  await Notifications.setNotificationChannelAsync('city',{name:'Городские уведомления',importance:Notifications.AndroidImportance.HIGH,lockscreenVisibility:Notifications.AndroidNotificationVisibility.PRIVATE});
@@ -30,6 +32,12 @@ async function register(uid:string,ask:boolean){
  const {error}=await supabase.rpc('kr_push_register',{device_token:native.data});if(error)throw error;
  await SecureStore.setItemAsync(tokenKey,native.data);await SecureStore.setItemAsync(preference,uid);return true;
  });
+}
+// Re-register only an already opted-in device. No permission prompts in background.
+export function usePushRegistration(uid:string|null){
+ useEffect(()=>{if(!uid||!pushConfigured||!supabase)return;let alive=true,running=false,last=0;
+ const sync=async(force=false)=>{if(!alive||running||AppState.currentState!=='active'||useNetworkStore.getState().offline||!force&&Date.now()-last<60000)return;running=true;try{if(await SecureStore.getItemAsync(preference)!==uid||!alive)return;await register(uid,false,true);last=Date.now();}catch{}finally{running=false;}};
+ void sync(true);const app=AppState.addEventListener('change',v=>{if(v==='active')void sync();});const network=useNetworkStore.subscribe((s,prev)=>{if(prev.offline&&!s.offline)void sync(true);});const token=Notifications.addPushTokenListener(()=>{void sync(true);});return()=>{alive=false;app.remove();network();token.remove();};},[uid]);
 }
 export async function disableDevicePush(){
  generation++;return sequence(async()=>{const token=await SecureStore.getItemAsync(tokenKey);await SecureStore.deleteItemAsync(preference);if(token&&supabase){const {error}=await supabase.rpc('kr_push_unregister',{device_token:token});if(error)throw error;}await SecureStore.deleteItemAsync(tokenKey);});
@@ -70,7 +78,7 @@ async function testLocalNotification(){
 }
 export function PushPreferences({uid,c,admin=false}:{uid:string;c:Colors;admin?:boolean}){
  const [enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');const alive=useRef(true);
- useEffect(()=>{alive.current=true;if(!pushConfigured)return;const sync=async()=>{try{if(await SecureStore.getItemAsync(preference)===uid){const ok=await register(uid,false);if(alive.current)setEnabled(ok);}}catch{if(alive.current)setMessage('Не удалось обновить регистрацию Push.');}};void sync();const sub=AppState.addEventListener('change',v=>{if(v==='active')void sync();});return()=>{alive.current=false;sub.remove();};},[uid]);
+ useEffect(()=>{alive.current=true;if(!pushConfigured)return;const sync=async()=>{try{if(await SecureStore.getItemAsync(preference)===uid){const ok=await register(uid,false,true);if(alive.current)setEnabled(ok);}}catch{if(alive.current)setMessage('Не удалось обновить регистрацию Push.');}};void sync();const sub=AppState.addEventListener('change',v=>{if(v==='active')void sync();});return()=>{alive.current=false;sub.remove();};},[uid]);
  const serverTest=async()=>{if(busy||!admin||!supabase)return;setBusy(true);setMessage('');try{if(!await register(uid,true))throw Error('Разрешите Push на устройстве.');setEnabled(true);const token=await SecureStore.getItemAsync(tokenKey);if(!token)throw Error('Устройство не зарегистрировано.');const {error}=await supabase.rpc('kr_admin_push_test',{device_token:token});if(error)throw error;setMessage('Тест поставлен в серверную очередь. Проверьте шторку Android и центр уведомлений.');}catch(e){const x=e as {code?:string;message?:string};setMessage(x.code==='PGRST202'||x.code==='42883'?'В Supabase отсутствует функция тестового Push. Примените миграции до 019_social_design.sql и обновите кэш PostgREST.':x.message||'Тест не отправлен.');}finally{setBusy(false);}};
  const change=async()=>{if(busy)return;setBusy(true);setMessage('');try{if(enabled){await disableDevicePush();setEnabled(false);setMessage('Push отключены.');}else{const ok=await register(uid,true);setEnabled(ok);setMessage(ok?'Устройство зарегистрировано. Доставка зависит от настройки серверного отправителя.':'Разрешите уведомления в настройках Android.');}}catch{setMessage('Не удалось изменить Push. Проверьте сеть и настройки Firebase.');}finally{setBusy(false);}};
  return <View style={{gap:8,padding:12,borderRadius:18,backgroundColor:c.soft}}><Text style={{color:c.text,fontWeight:'800'}}>Push-уведомления</Text><Text style={{color:c.muted,fontSize:12,lineHeight:19}}>{pushConfigured?'Текст переписки не передаётся в Push. Имена отправителей и названия чатов видны в уведомлениях; видимость на экране блокировки регулируется Android.':'Firebase ещё не подключён к этой сборке. Уведомления внутри приложения работают отдельно.'}</Text>{pushConfigured&&<ProButton c={c} label={enabled?'Отключить Push':'Включить Push'} disabled={busy} primary={!enabled} onPress={()=>void change()}/>}{!!message&&<Text style={{color:c.text,fontSize:13}}>{message}</Text>}{pushConfigured&&<PushCategories key={uid} c={c} uid={uid}/>} {admin&&pushConfigured&&<ProButton c={c} label="Проверить серверный Push" primary disabled={busy} onPress={()=>void serverTest()}/>} {Platform.OS==='android'&&<ProButton c={c} label="Проверить локальное уведомление" disabled={busy} onPress={()=>{setBusy(true);void testLocalNotification().then(()=>setMessage('Локальное уведомление создано. Проверьте шторку Android.')).catch(()=>setMessage('Локальное уведомление недоступно. Проверьте разрешения Android.')).finally(()=>setBusy(false));}}/>}</View>;

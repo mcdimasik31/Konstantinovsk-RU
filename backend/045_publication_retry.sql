@@ -2,7 +2,7 @@ begin;
 -- Each operation belongs to one authenticated account. Replays never create a second post.
 create table if not exists public.kr_publication_requests(
  user_id uuid not null references auth.users on delete cascade,request_id uuid not null,
- scope text not null check(scope in('profile','home','community')),payload jsonb not null,
+ scope text not null check(scope in('profile','home','community')),payload_hash bytea not null,
  post_id uuid not null,created_at timestamptz not null default now(),primary key(user_id,request_id)
 );
 alter table public.kr_publication_requests enable row level security;
@@ -40,7 +40,7 @@ begin
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(me::text||':publication:'||request_value::text,0));
  select * into r from public.kr_publication_requests where user_id=me and request_id=request_value;
  if found then
- if r.scope<>scope_value or r.payload<>payload_value then raise exception 'Параметры повторной отправки изменились' using errcode='22023';end if;
+ if r.scope<>scope_value or r.payload_hash<>pg_catalog.sha256(pg_catalog.convert_to(payload_value::text,'UTF8')) then raise exception 'Параметры повторной отправки изменились' using errcode='22023';end if;
  return public.kr_publication_status(request_value);
  end if;
  if scope_value='profile' then pid:=public.kr_profile_content_create(body,kind,payload_value->>'section');
@@ -51,7 +51,7 @@ begin
  else pid:=public.kr_c_media_prepare(cid,body,(payload_value->>'official')::boolean,kind,n);end if;
  end if;
  if scope_value<>'community' and kind='image' then perform public.kr_post_gallery_prepare(pid,n-1);end if;
- insert into public.kr_publication_requests(user_id,request_id,scope,payload,post_id) values(me,request_value,scope_value,payload_value,pid);
+ insert into public.kr_publication_requests(user_id,request_id,scope,payload_hash,post_id) values(me,request_value,scope_value,pg_catalog.sha256(pg_catalog.convert_to(payload_value::text,'UTF8')),pid);
  return public.kr_publication_status(request_value);
 end $$;
 create or replace function public.kr_publication_finish(request_value uuid)
