@@ -1,4 +1,6 @@
-export const APP_VERSION='0.9.53';
+export const APP_VERSION='1.0.0';
+export const APP_STAGE='Beta';
+export const APP_VERSION_LABEL=APP_VERSION+' '+APP_STAGE;
 export const badgeCount=(n:number)=>n>99?'99+':n>0?String(n):'';
 export function newerVersion(remote:unknown,local=APP_VERSION):boolean{
  if(typeof remote!=='string'||!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(remote)||!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(local))return false;

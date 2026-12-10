@@ -158,6 +158,8 @@ jobs:
         env:
           ANDROID_SIGNING_JSON: ${{ secrets.ANDROID_SIGNING_JSON }}
         run: bash scripts/build-signed-apk.sh
+      - name: Проверка версии подписанного APK
+        run: python3 scripts/verify-beta-apk.py
       - name: Итог конфигурации APK
         shell: bash
         run: |
@@ -176,7 +178,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: Konstantinovsk-RU-alpha-${{ github.run_number }}
-          path: output/*.apk
+          name: Konstantinovsk-RU-beta-${{ github.run_number }}
+          path: |
+            output/*.apk
+            output/build-info.json
+            output/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
