@@ -14,3 +14,5 @@ grant select,insert,update,delete on storage.objects to authenticated;
 grant usage,select on all sequences in schema storage to authenticated;
 
 create table auth.sessions(id uuid primary key,user_id uuid references auth.users on delete cascade,created_at timestamptz default now(),updated_at timestamptz default now());
+
+create table auth.mfa_factors(id uuid primary key,user_id uuid references auth.users on delete cascade,status text not null);

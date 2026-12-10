@@ -1,3 +1,4 @@
+import {MfaSettings} from './MfaSecurity';
 import {DeviceLockSettings} from './DeviceLock';
 import {useForm,useWatch} from 'react-hook-form';
 import {useMediaSettings,setMediaMode,setLinkLimit} from './mediaSettings';
@@ -115,7 +116,7 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  {page==='edit'&&editForm}
  {(['appearance','privacy','people','blocked','verification'] as Page[]).includes(page)&&<View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}><ProfilePro key={uid+page+(page==='people'?incomingRequest:0)} uid={uid} colors={c} area={page as ProfileArea} onOpenChat={onOpenChat} initialSection={page==='people'&&incomingRequest?'incoming':undefined}/></View>}
  {page==='security'&&<View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}>{text('Изменение пароля')}{input('Новый пароль (от 10 символов)',password,setPassword,{secureTextEntry:!show,autoCapitalize:'none',autoCorrect:false,maxLength:128})}{button(show?'Скрыть пароль':'Показать пароль',()=>setShow(v=>!v))}{button('Сохранить новый пароль',()=>void perform(async()=>{if(!supabase||!validPassword(password))return;const {error}=await supabase.auth.updateUser({password});if(error)throw error;setPassword('');setShow(false);setMessage('Пароль изменён.');}),true,!validPassword(password))}{text('Если сервер требует повторной авторизации, выйдите и воспользуйтесь восстановлением пароля.',true)}</View>}
- {page==='security'&&uid&&<><DeviceLockSettings c={c}/><AccountSecurity key={uid} c={c} uid={uid}/></>}
+ {page==='security'&&uid&&<><DeviceLockSettings c={c}/><MfaSettings c={c} uid={uid}/><AccountSecurity key={uid} c={c} uid={uid}/></>}
  {page==='notifications'&&<CategoryGroup c={c} title="В приложении"><CategoryRow c={c} icon="bell" label="Центр уведомлений" last onPress={onNotices}/></CategoryGroup>}
  {page==='theme'&&themeContent}{page==='updates'&&distributionContent}
  {page==='about'&&<View style={[s.card,{backgroundColor:c.card,borderColor:c.line}]}><Image source={logo} style={s.logo}/>{text('КОНСТАНТИНОВСК.RU')}{text('Один город. Тысячи историй.')}{text('Версия '+APP_VERSION+' Alpha · тестовая сборка',true)}{text('Городская социальная сеть: публикации, общение, сообщества и сервисы.')}</View>}
