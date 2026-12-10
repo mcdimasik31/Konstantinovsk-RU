@@ -3,6 +3,7 @@ import {Image} from 'expo-image';
 import {supabase} from './backend';
 import {recordMediaBatch,recordMediaHits,recordPrefetch} from './performanceStats';
 import {createBatchQueue,recentPrefetch} from './performanceLogic';
+import {mayAutoLoad} from './mediaSettings';
 import {useNetworkStore} from './networkStore';
 // Only short-lived, authorized URLs and in-memory bitmaps. Never persist credentials or private photos.
 type Cached={url:string;until:number};
@@ -33,7 +34,7 @@ export async function mediaUrls(bucket:string,paths:string[],force=false):Promis
 }
 export async function mediaUrl(bucket:string,path:string,force=false){return (await mediaUrls(bucket,[path],force))[path]||'';}
 export async function warmImages(bucket:string,paths:string[]){
- if(AppState.currentState!=='active'||useNetworkStore.getState().offline)return;
+ if(AppState.currentState!=='active'||useNetworkStore.getState().offline||(!['kr-profile-media','kr-community-media'].includes(bucket)&&!mayAutoLoad()))return;
  const token=epoch,unique=Array.from(new Set(paths.filter(Boolean))).slice(0,8),rows=await mediaUrls(bucket,unique);
  if(token!==epoch||AppState.currentState!=='active')return;
  const urls=recentPrefetch(unique.map(p=>rows[p]),prefetched,Date.now());
@@ -58,3 +59,6 @@ export function queuedAvatar(path:string):Promise<string>{
  const batch=avatars;
  return new Promise(resolve=>{const list=batch.paths.get(path)||[];list.push(resolve);batch.paths.set(path,list);});
 }
+
+export function mediaCacheInfo(){prune();return {links:cache.size,pending:pending.size,prefetched:prefetched.size};}
+export async function clearMediaCache(){epoch++;cache.clear();pending.clear();prefetched.clear();signing.clear();await Image.clearMemoryCache();await Image.clearDiskCache();}

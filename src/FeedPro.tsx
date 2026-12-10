@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,AppState,Modal,ScrollView,StyleSheet} from 'react-native';
+import {ActivityIndicator,Alert,AppState,FlatList,Modal,RefreshControl,ScrollView,StyleSheet} from 'react-native';
 import {Pressable,View} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import {Image as ExpoImage} from 'expo-image';
@@ -22,6 +22,7 @@ import {useStaff,useBadges,BadgeName,ShareObject} from './GovernanceUI';
 import {canPublishHome} from './governanceLogic';
 import {PostGallery} from './SocialUI';
 import {CommentRow} from './CommentUI';
+import {useAutoMedia} from './mediaSettings';
 import {mediaUrl,warmImages} from './mediaCache';
 import {postReactions} from './publicationLogic';
 import {newsCategories,alertCategories} from './cityProLogic';
@@ -43,17 +44,17 @@ const sections:[Section,string][]=[['all','Все'],['following','Подписк
 const bucket='kr-post-media';
 function kindOf(a:ImagePicker.ImagePickerAsset|null):MediaKind{return a?(a.type==='video'?'video':'image'):'none';}
 function Rich({value,c}:{value:string;c:Colors}){const [expanded,setExpanded]=useState(false);const lengthy=longText(value);return <View style={{gap:5}}><Text numberOfLines={lengthy&&!expanded?6:undefined} style={{color:c.text,fontSize:16,lineHeight:24}}>{textParts(value).map((p,i)=><Text key={i} style={{fontWeight:p.bold?'700':'400'}}>{p.text}</Text>)}</Text>{lengthy&&<Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setExpanded(v=>!v)} hitSlop={8}><Text style={{color:c.muted,fontWeight:'700',paddingVertical:6}}>{expanded?'Свернуть':'Читать полностью'}</Text></Pressable>}</View>;}
-function Movie({url}:{url:string}){const player=useVideoPlayer(url);return <VideoView player={player} nativeControls fullscreenOptions={{enable:true}} style={s.media} contentFit="contain"/>;}
+function Movie({url}:{url:string}){const player=useVideoPlayer(url);useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state!=='active')player.pause();});return()=>sub.remove();},[player]);return <VideoView player={player} nativeControls fullscreenOptions={{enable:true}} style={s.media} contentFit="contain"/>;}
 export function Attachment({entry,c,onHold,allowSave=false,storageBucket=bucket,visible=true}:{entry:Pick<Entry,'media'|'media_key'>;c:Colors;onHold?:()=>void;allowSave?:boolean;storageBucket?:string;visible?:boolean}){
  const [url,setUrl]=useState(''),[viewer,setViewer]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState(false);
- const serial=useRef(0);
+ const serial=useRef(0),auto=useAutoMedia();
  const load=async(force=false)=>{const ticket=++serial.current;setLoading(true);setError(false);try{const signed=await mediaUrl(storageBucket,entry.media_key,force);if(ticket!==serial.current)return;if(!signed)throw Error('media');setUrl(signed);}catch{if(ticket===serial.current){setError(true);setUrl('');}}finally{if(ticket===serial.current)setLoading(false);}};
  useEffect(()=>{setUrl('');setViewer(false);setLoading(false);setError(false);return()=>{serial.current++;};},[entry.media,entry.media_key,storageBucket]);
- useEffect(()=>{if(!visible){setViewer(false);setLoading(false);return;}if(entry.media!=='image')return;void load();const t=setInterval(()=>{if(AppState.currentState==='active'&&!useNetworkStore.getState().offline)void load();},45000);return()=>{serial.current++;clearInterval(t);};},[entry.media,entry.media_key,storageBucket,visible]);
+ useEffect(()=>{if(!visible){setViewer(false);setLoading(false);return;}if(entry.media!=='image'||!auto)return;void load();const t=setInterval(()=>{if(AppState.currentState==='active'&&!useNetworkStore.getState().offline)void load();},45000);return()=>{serial.current++;clearInterval(t);};},[entry.media,entry.media_key,storageBucket,visible,auto]);
  return <View style={{gap:6}}>{url?(entry.media==='image'?<Pressable accessibilityRole="button" accessibilityLabel="Фото на весь экран" onLongPress={onHold} onPress={()=>setViewer(true)}><ExpoImage source={{uri:url}} cachePolicy="memory" contentFit="contain" recyclingKey={url} style={s.media} onError={()=>{setUrl('');setError(true);}}/></Pressable>:<Movie url={url}/>):null}
  <Pressable onLongPress={onHold} onPress={()=>{if(url){serial.current++;setUrl('');setLoading(false);}else void load(true);}} disabled={loading} style={[s.button,{borderColor:c.line}]}><Text style={{color:c.text,fontWeight:'600'}}>{loading?'Загрузка…':url?'Закрыть вложение':error?'Повторить загрузку':entry.media==='image'?'Открыть фотографию':'Смотреть видео'}</Text></Pressable><PhotoViewer url={url} c={c} allowSave={allowSave&&entry.media==='image'} open={viewer} onClose={()=>setViewer(false)}/></View>;
 }
-export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRequest,onRefreshDone,onProfile}:{colors:Colors;visible:boolean;composeRequest:number;searchRequest:number;refreshRequest:number;onRefreshDone:()=>void;onProfile:()=>void}){
+export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRequest,onRefreshDone,onProfile,header,refreshing=false,onPull}:{colors:Colors;visible:boolean;composeRequest:number;searchRequest:number;refreshRequest:number;onRefreshDone:()=>void;onProfile:()=>void;header?:React.ReactNode;refreshing?:boolean;onPull?:()=>void}){
  const alert=useAppDialog();
  const client=supabase;
  const offline=useOffline();
@@ -95,9 +96,9 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRe
  const openComments=(p:Entry)=>{setCommentPost(p);setComments([]);setComment('');setCommentMore(false);void run(()=>loadComments(p));};
  const boxStyle=[s.card,{backgroundColor:c.card,borderColor:c.line}];
  if(!visible)return null;
- if(authLoading)return <Skeleton c={c} rows={2}/>;
- if(!client||!uid)return <View style={boxStyle}>{text('Городская лента')}{text('Войдите в аккаунт и создайте профиль, чтобы читать и публиковать записи. Тестовая сеть не предназначена для реальных персональных данных.',true)}{button('Перейти в профиль',onProfile,true)}</View>;
- return <View style={{gap:12}}>
+ if(authLoading)return <ScrollView contentContainerStyle={{padding:16,gap:12}}>{header}<Skeleton c={c} rows={2}/></ScrollView>;
+ if(!client||!uid)return <ScrollView contentContainerStyle={{padding:16,gap:12}}>{header}<View style={boxStyle}>{text('Городская лента')}{text('Войдите в аккаунт и создайте профиль, чтобы читать и публиковать записи. Тестовая сеть не предназначена для реальных персональных данных.',true)}{button('Перейти в профиль',onProfile,true)}</View></ScrollView>;
+ const listHeader=<View style={{gap:12}}>{header}
  <View style={{flexDirection:'row',alignItems:'center',gap:8}}>{canPost&&<View style={{flex:1}}><ProButton c={c} label="Создать публикацию" primary icon="plus" onPress={()=>setComposeOpen(true)}/></View>}<ProButton c={c} label="Фильтры" icon="filter" onPress={()=>setFiltersOpen(true)}/></View>
  <Sheet c={c} title="Создание публикации" open={composeOpen} onClose={()=>setComposeOpen(false)}><ProButton c={c} label="Новая публикация" primary icon="edit" onPress={()=>{setComposeOpen(false);setDraft({...empty});}}/><ProButton c={c} label="Городское оповещение" icon="bell" onPress={()=>{setComposeOpen(false);setAlertRequest(v=>v+1);}}/></Sheet>
  <Sheet c={c} title="Фильтры главной" open={filtersOpen} onClose={()=>setFiltersOpen(false)}><ProButton c={c} label="Городские оповещения" primary={alertView&&!alertCategory} onPress={()=>{setAlertView(true);setAlertCategory('');setFiltersOpen(false);}}/>{Object.entries(alertCategories).map(([key,label])=><ProButton key={key} c={c} label={label} primary={alertView&&alertCategory===key} onPress={()=>{setAlertView(true);setAlertCategory(key);setFiltersOpen(false);}}/>)}{text('Темы публикаций',true)}
@@ -110,7 +111,8 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRe
  {!!error&&text(error,true)}
  {ready&&!rows.length&&!busy&&<EmptyState c={c} icon="chat" title="Здесь пока тихо" description="Поделись первой историей или загляни в городские сообщества."/>}
  {!ready&&!busy&&button('Загрузить ленту',()=>void run(()=>load()))}
- {rows.map(p=><View key={p.id} style={boxStyle}>
+ </> }</View>;
+ const renderPost=({item:p}:{item:Entry})=><View style={boxStyle}>
  <View style={s.row}><Avatar c={c} name={p.author_name}/><View style={{flex:1}}><BadgeName c={c} name={p.author_name} color={badges[p.author_id]}/><Text style={{color:c.muted,fontSize:ui.caption,lineHeight:18}}>@{p.username}</Text><Text style={{color:c.muted,fontSize:ui.caption,lineHeight:18}}>{new Date(p.published_at).toLocaleString('ru-RU')}{p.edited?' · изменено':''}</Text></View></View>
  {text((p.news_pinned?'Закреплено · ':'')+(newsCategories[p.news_category]||'Общее'),true)}{!!p.body&&<Rich value={p.body} c={c}/>}
  {!!p.original_id&&<View style={[s.card,{borderColor:c.line}]}>{text('Репост · '+(p.original_author||''),true)}<Rich value={p.original_body||'Медиа или опрос в исходной записи'} c={c}/></View>}
@@ -118,8 +120,8 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRe
  {!!p.poll.length&&<View style={{gap:6}}>{text('Опрос · '+p.votes.reduce((a,b)=>a+Number(b),0)+' голосов'+(p.news_poll_closes_at&&new Date(p.news_poll_closes_at).getTime()<=Date.now()?' · завершён':''),true)}{p.poll.map((opt,i)=><View key={i}>{button((p.my_vote===i+1?'✓ ':'')+opt+' · '+(p.votes[i]||0),()=>act(p,'vote',String(i+1)),p.my_vote===i+1,!!p.news_poll_closes_at&&new Date(p.news_poll_closes_at).getTime()<=Date.now())}</View>)}</View>}
  <View style={{flexDirection:'row',alignItems:'center',gap:2,flexWrap:'wrap',borderTopWidth:StyleSheet.hairlineWidth,borderColor:c.line,paddingTop:4}}>{postReactions.map(r=><CompactAction key={r.key} c={c} label={r.label} value={r.emoji} disabled={busy} selected={p.my_reaction===r.key} onPress={()=>{tactile();act(p,p.my_reaction===r.key?'unreact':'react',r.key);}}/>)}{text(String(p.reactions),true)}</View>
  <ContextActions c={c} disabled={busy} leading={<View style={{flexDirection:'row',alignItems:'center',gap:4,flexWrap:'wrap'}}><CompactAction c={c} icon="chat" label="Комментарии" value={String(p.comments)} disabled={busy} onPress={()=>openComments(p)}/><CompactAction c={c} icon="save" label={p.saved?'Убрать из сохранённых':'Сохранить'} selected={p.saved} disabled={busy} onPress={()=>act(p,p.saved?'unsave':'save')}/></View>} items={[...(canPost&&!p.original_id&&p.audience==='members'?[{label:'Репост',icon:'reply',onPress:()=>setDraft({...empty,original:p})} as MenuAction]:[]),...([{label:'Поделиться',icon:'share',onPress:()=>setSharePost(p.id)}] as MenuAction[]),...(p.author_id===uid?[...(canPost?[{label:'Изменить',icon:'edit',onPress:()=>setDraft({...empty,body:p.body,audience:p.audience,editing:p,news:p.news_category||'general',pin:!!p.news_pinned})} as MenuAction]:[]),{label:'Удалить',icon:'trash',danger:true,onPress:()=>remove(p)}] as MenuAction[]:[{label:'Жалоба',icon:'flag',onPress:()=>{setReport(p);setReason('');}}] as MenuAction[])]}/>
- </View>)}
- {more&&button('Загрузить ещё',()=>void run(()=>load(section,query,offset+20)))}</>}
+ </View>;
+ return <View style={{flex:1}}><FlatList data={alertView?[]:rows} renderItem={renderPost} keyExtractor={item=>item.id} ListHeaderComponent={listHeader} ListFooterComponent={!alertView&&more?<View style={{marginTop:8}}>{button('Загрузить ещё',()=>void run(()=>load(section,query,offset+20)))}</View>:null} initialNumToRender={4} maxToRenderPerBatch={4} windowSize={5} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{padding:16,paddingBottom:24}} ItemSeparatorComponent={FeedSeparator} ListHeaderComponentStyle={{marginBottom:12}} refreshControl={onPull?<RefreshControl refreshing={refreshing} tintColor={c.text} colors={[c.text]} progressBackgroundColor={c.card} onRefresh={onPull}/>:undefined}/>
  {sharePost&&<ShareObject c={c} kind="post" id={sharePost} open onClose={()=>setSharePost(null)}/>}
  <Modal visible={!!draft&&canPost} animationType="slide" onRequestClose={()=>{if(!busy){setAttachmentsOpen(false);setDraft(null);}}}><SafeAreaView style={{flex:1,backgroundColor:c.bg}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:12}}>
  <View style={{flexDirection:'row',alignItems:'center',gap:10}}><BackButton c={c} onPress={()=>{if(!busy){setAttachmentsOpen(false);setDraft(null);}}}/><Text style={{color:c.text,fontSize:24,fontWeight:'800'}}>{draft?.editing?'Редактирование':draft?.original?'Репост':'Новая публикация'}</Text></View>
@@ -141,4 +143,5 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRe
  <Modal visible={!!report} animationType="slide" onRequestClose={()=>{if(!busy)setReport(null);}}><View style={[s.modal,{backgroundColor:c.bg,padding:20,gap:12}]}>{text('Причина жалобы')}{input('Опишите нарушение',reason,setReason,500,true)}{button('Отправить жалобу',()=>void run(async()=>{if(!client||!report)return;const {error:e}=await client.rpc('kr_post_action',{pid:report.id,operation:'report',value:reason});if(e)throw e;setReport(null);alert('Жалоба принята');}),true,reason.trim().length<5)}{!!error&&text(error,true)}{button('Отмена',()=>setReport(null))}</View></Modal>
  </View>;
 }
+function FeedSeparator(){return <View style={{height:12}}/>;}
 const s=StyleSheet.create({card:{borderWidth:1,borderRadius:ui.cardRadius,borderCurve:'continuous',padding:ui.cardPadding,gap:ui.sectionGap},row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7},button:{minHeight:44,borderWidth:1,borderRadius:16,paddingHorizontal:12,paddingVertical:10,alignItems:'center',justifyContent:'center'},input:{borderWidth:1,borderRadius:24,borderCurve:'continuous',padding:14,fontSize:16},media:{width:'100%',height:260,borderRadius:24,backgroundColor:'#151515'},modal:{flex:1,paddingTop:36}});
