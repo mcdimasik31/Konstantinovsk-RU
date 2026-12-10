@@ -15,3 +15,15 @@ export function isPdf(bytes:ArrayBuffer):boolean{const b=new Uint8Array(bytes,0,
 
 export function toggleMessageSelection(ids:string[],id:string,limit=20){return ids.includes(id)?ids.filter(x=>x!==id):ids.length<limit?[...ids,id]:ids;}
 export function batchEligibility<T extends {sender_id:string;kind:ChatKind;body:string}>(items:T[],uid:string){return {deleteAll:items.length>0&&items.every(x=>x.sender_id===uid),forward:items.length>0&&items.every(x=>x.kind==='text'&&x.body.trim().length>0&&x.body.length<=3976)};}
+
+export function mergeChatExtras<T extends {mid:string}>(previous:T[],next:T[],updatedIds:string[],visibleIds:string[]):T[]{
+ const visible=new Set(visibleIds),updated=new Set(updatedIds);return previous.filter(x=>visible.has(x.mid)&&!updated.has(x.mid)).concat(next.filter(x=>visible.has(x.mid)));
+}
+export function typingLabel(names:string[]):string{
+ const clean=names.map(n=>n.trim()).filter(Boolean);if(!clean.length)return '';
+ if(clean.length===1)return clean[0]+' печатает…';
+ return clean.length===2?clean.join(' и ')+' печатают…':clean.slice(0,2).join(', ')+' и ещё '+(clean.length-2)+' печатают…';
+}
+export function canSignalTyping(last:{chat:string;at:number}|null,chat:string,body:string,now:number):boolean{
+ return !!body.trim()&&(!last||last.chat!==chat||now<last.at||now-last.at>=3000);
+}
