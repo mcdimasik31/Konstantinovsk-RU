@@ -39,20 +39,20 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000b02',true);
 select set_config('request.jwt.claims','{"session_id":"00000000-0000-0000-0000-000000000c02"}',true);
 select set_config('test.timer_chat',public.kr_chat_create('Security timer test')::text,true);
-do $ begin
+do $$ begin
  for i in 1..5 loop perform public.kr_chat_send(current_setting('test.timer_chat')::uuid,'Rate limit test','text',null);end loop;
-end $;
+end $$;
 reset role;
 select set_config('request.jwt.claim.sub','',true);
 select set_config('request.jwt.claims','{}',true);
 insert into public.kr_chat_scheduled(cid,sender,body,due_at) values(current_setting('test.timer_chat')::uuid,'00000000-0000-0000-0000-000000000b02','Deferred by limit',now()-interval '1 minute');
 select public.kr_chat_timer_run();
-do $ begin
+do $$ begin
  if not exists(select 1 from public.kr_chat_scheduled where body='Deferred by limit' and state='pending') then raise exception 'rate limited schedule not retained';end if;
-end $;
+end $$;
 update public.kr_messages set created_at=now()-interval '2 minutes' where chat_id=current_setting('test.timer_chat')::uuid;
 select public.kr_chat_timer_run();
-do $ begin
+do $$ begin
  if not exists(select 1 from public.kr_chat_scheduled where body='Deferred by limit' and state='sent') then raise exception 'schedule did not recover';end if;
-end $;
+end $$;
 rollback;

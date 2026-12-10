@@ -57,7 +57,7 @@ language sql stable security definer set search_path='' as $$
  select v.id,v.created_at,v.updated_at,v.is_current from public.kr_my_sessions_v2() v
 $$;
 create or replace function public.kr_my_export(section_value text,page_offset integer default 0)
-returns jsonb language plpgsql stable security definer set search_path='' as $
+returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare me uuid:=auth.uid(); off_value integer:=greatest(0,coalesce(page_offset,0)); result jsonb;
 begin
  if me is null or public.kr_session_valid() is false then raise exception 'Недоступно' using errcode='42501';end if;
@@ -69,18 +69,18 @@ begin
  elsif section_value='community_posts' then select coalesce(jsonb_agg(q),'[]') into result from (select id,community_id,body,created_at from public.kr_community_posts where author=me and not deleted order by id limit 100 offset off_value) q;
  else raise exception 'Неизвестный раздел';end if;
  return result;
-end $;
+end $$;
 create or replace function public.kr_deletion_request(cancel_value boolean default false)
-returns void language plpgsql security definer set search_path='' as $
+returns void language plpgsql security definer set search_path='' as $$
 begin
  if public.kr_session_valid() is false or auth.uid() is null or public.kr_admin_rank(auth.uid())=3 then raise exception 'Для владельца системы требуется отдельная процедура' using errcode='42501';end if;
  if cancel_value then update public.kr_deletion_requests set state='cancelled' where user_id=auth.uid();
  else insert into public.kr_deletion_requests(user_id) values(auth.uid()) on conflict(user_id) do update set state='pending',requested_at=now();end if;
-end $;
+end $$;
 create or replace function public.kr_deletion_status()
-returns text language sql stable security definer set search_path='' as $
+returns text language sql stable security definer set search_path='' as $$
  select coalesce((select state from public.kr_deletion_requests where user_id=auth.uid() and public.kr_session_valid() is not false),'none')
-$;
+$$;
 -- Scheduled messages must obey the same configurable limit as ordinary messages.
 create or replace function public.kr_chat_timer_run()
 returns integer language plpgsql security definer set search_path='' as $$
