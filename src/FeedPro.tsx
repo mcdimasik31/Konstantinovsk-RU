@@ -10,6 +10,7 @@ import {Text,TextInput} from './Typography';
 import {Image as ExpoImage} from 'expo-image';
 import {readSnapshot,freshSnapshot,clearSnapshot} from './sessionSnapshots';
 import {stableSnapshot} from './technicalLogic';
+import {createForegroundPoll,feedPollDelay} from './performanceLogic';
 import {useOffline,useNetworkStore} from './networkStore';
 import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync,SaveFormat} from 'expo-image-manipulator';
@@ -94,8 +95,18 @@ export function FeedPro({colors:c,visible,composeRequest,searchRequest,refreshRe
  }
  useEffect(()=>{if(visible&&uid){if(!ready&&section==='all'&&!appliedQuery&&!newsFilter){const saved=readSnapshot<Entry[]>(uid,'home-first');if(saved){setRows(saved);setMore(saved.length===20);setReady(true);}}if(!offline){if(ready)quietRefresh.current();else void run(()=>load());}}},[uid,visible]);
  useEffect(()=>{if(refreshRequest===lastPull.current)return;lastPull.current=refreshRequest;if(!uid||!visible){onRefreshDone();return;}void run(()=>load()).finally(onRefreshDone);},[refreshRequest]);
- quietRefresh.current=()=>{if(!visible||!uid||offlineRef.current||AppState.currentState!=='active')return;if(lock.current||quietLock.current){refreshPending.current=true;return;}const token=epoch.current,version=loadVersion.current+1;quietLock.current=true;void load(section,appliedQuery,0,true).then(()=>{if(token===epoch.current&&version===loadVersion.current&&!lock.current)setError('');}).catch(e=>{if(token===epoch.current&&version===loadVersion.current&&!lock.current){if(!isNetworkError(e)){clearSnapshot(uid,'home-first');setRows([]);setReady(false);}setError(isNetworkError(e)?'Нет связи с сервером. Показаны ранее загруженные записи текущего сеанса.':'Не удалось обновить ленту.');}}).finally(()=>{quietLock.current=false;if(refreshPending.current&&!lock.current){refreshPending.current=false;quietRefresh.current();}});};
- useEffect(()=>{if(!visible||!uid||!client)return;let timer:ReturnType<typeof setTimeout>|null=null;const request=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=null;quietRefresh.current();},220);};const channel=client.channel('kr-feed-'+uid).on('postgres_changes',{event:'UPDATE',schema:'public',table:'kr_public_signal',filter:'id=eq.1'},payload=>{const before=payload.old as {feed_version?:number},after=payload.new as {feed_version?:number};if(before.feed_version!==after.feed_version)request();}).subscribe(status=>{if(status==='SUBSCRIBED')request();});const poll=setInterval(()=>quietRefresh.current(),20000);const sub=AppState.addEventListener('change',state=>{if(state==='active')request();});return()=>{if(timer)clearTimeout(timer);clearInterval(poll);sub.remove();void client.removeChannel(channel).catch(()=>{});};},[visible,uid,client]);
+ quietRefresh.current=()=>{if(!visible||!uid||alertView||offlineRef.current||AppState.currentState!=='active')return;if(lock.current||quietLock.current){refreshPending.current=true;return;}const token=epoch.current,version=loadVersion.current+1;quietLock.current=true;void load(section,appliedQuery,0,true).then(()=>{if(token===epoch.current&&version===loadVersion.current&&!lock.current)setError('');}).catch(e=>{if(token===epoch.current&&version===loadVersion.current&&!lock.current){if(!isNetworkError(e)){clearSnapshot(uid,'home-first');setRows([]);setReady(false);}setError(isNetworkError(e)?'Нет связи с сервером. Показаны ранее загруженные записи текущего сеанса.':'Не удалось обновить ленту.');}}).finally(()=>{quietLock.current=false;if(refreshPending.current&&!lock.current){refreshPending.current=false;quietRefresh.current();}});};
+ useEffect(()=>{if(!visible||!uid||!client)return;let timer:ReturnType<typeof setTimeout>|null=null,alive=true,connected=false;
+  const allowed=()=>alive&&!useNetworkStore.getState().offline&&AppState.currentState==='active';
+  const request=()=>{if(!allowed()||timer!==null)return;timer=setTimeout(()=>{timer=null;if(allowed())quietRefresh.current();},220);};
+  const poll=createForegroundPoll(()=>quietRefresh.current(),()=>feedPollDelay(connected),allowed);
+  const pause=()=>{poll.pause();if(timer!==null)clearTimeout(timer);timer=null;};
+  const resume=()=>{if(allowed()){poll.resume();request();}};
+  const channel=client.channel('kr-feed-'+uid).on('postgres_changes',{event:'UPDATE',schema:'public',table:'kr_public_signal',filter:'id=eq.1'},payload=>{const before=payload.old as {feed_version?:number},after=payload.new as {feed_version?:number};if(before.feed_version!==after.feed_version)request();}).subscribe(status=>{if(!alive)return;connected=status==='SUBSCRIBED';if(allowed())resume();});
+  const network=useNetworkStore.subscribe((state,previous)=>{if(state.offline===previous.offline)return;if(state.offline)pause();else resume();});
+  const sub=AppState.addEventListener('change',state=>{if(state==='active')resume();else pause();});if(allowed())resume();
+  return()=>{alive=false;pause();network();sub.remove();void client.removeChannel(channel).catch(()=>{});};
+ },[visible,uid,client]);
  useEffect(()=>{const recovered=wasOffline.current&&!offline;wasOffline.current=offline;if(recovered)quietRefresh.current();},[offline]);
  useEffect(()=>{if(composeRequest===lastCompose.current)return;lastCompose.current=composeRequest;if(uid&&canPost){setComposeOpen(true);}else if(!uid)onProfile();},[composeRequest,uid,onProfile]);
  useEffect(()=>{if(searchRequest===lastSearch.current)return;lastSearch.current=searchRequest;setSearch(v=>!v);},[searchRequest]);
