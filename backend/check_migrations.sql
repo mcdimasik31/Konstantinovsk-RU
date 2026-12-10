@@ -39,5 +39,6 @@ from (values
  ('035_messenger_preferences.sql',to_regprocedure('public.kr_chat_personal_set(uuid,text,boolean,integer)') is not null),
  ('036_community_pro.sql',to_regprocedure('public.kr_c_policy_set(uuid,text,boolean,boolean)') is not null and to_regprocedure('public.kr_c_requests_batch(uuid,uuid[],text)') is not null),
  ('037_community_media.sql',to_regprocedure('public.kr_c_media_publish(uuid)') is not null and to_regprocedure('public.kr_c_posts_media(uuid,text,boolean,integer,text)') is not null),
- ('038_community_polls.sql',to_regprocedure('public.kr_c_poll_create(uuid,text,text[],boolean)') is not null and to_regprocedure('public.kr_c_kick_history(uuid,integer)') is not null)
+ ('038_community_polls.sql',to_regprocedure('public.kr_c_poll_create(uuid,text,text[],boolean)') is not null and to_regprocedure('public.kr_c_kick_history(uuid,integer)') is not null),
+ ('039_community_management.sql',to_regprocedure('public.kr_c_invite_accept(uuid)') is not null and to_regprocedure('public.kr_c_restriction_set(uuid,uuid,integer,text)') is not null)
 ) as inventory(migration,installed) order by migration;

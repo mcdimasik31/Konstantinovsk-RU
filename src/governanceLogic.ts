@@ -9,3 +9,6 @@ export function parseShare(value:string):string|null{
 }
 export function normalizeHandle(s:string){return s.trim().replace(/^@+/,'').toLowerCase();}
 export function validReviewReason(s:string){return s.trim().length>=5&&s.trim().length<=500;}
+
+export const inviteUrl=(token:string)=>'konstantinovsk://invite/'+token;
+export function parseInvite(raw:string){return raw.trim().match(/^(?:konstantinovsk:\/\/invite\/)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i)?.[1].toLowerCase()||null;}
