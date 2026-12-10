@@ -65,7 +65,7 @@
         {
           "microphonePermission": "Разрешите записывать голосовые сообщения.",
           "enableBackgroundRecording": false,
-          "enableBackgroundPlayback": false
+          "enableBackgroundPlayback": true
         }
       ],
       [
