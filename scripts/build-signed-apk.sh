@@ -27,7 +27,7 @@ apk=android/app/build/outputs/apk/release/app-release.apk
 mkdir -p output
 version=$(node -p "require('./package.json').version")
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Неверный номер версии'; exit 1; }
-out="output/Konstantinovsk-RU-${version}-beta.${GITHUB_RUN_NUMBER:-local}.apk"
+out="output/Konstantinovsk-RU-${version}.apk"
 # apksigner заменяет предыдущую подпись, не изменяя постоянный ключ.
 "$verifier" sign --ks "$KONSTA_KEYSTORE" --ks-type PKCS12 \
   --ks-key-alias konstantinovsk --ks-pass env:KONSTA_KEYSTORE_PASSWORD \

@@ -1,4 +1,4 @@
-name: Тестовая сборка APK
+name: Сборка APK и релиз
 on:
   push:
     branches: [main, testing-pro-0.9.22, chat-experience-0.9.23, social-design-0.9.24, experience-0.9.25, release-pro-0.9.26, release-polish-0.9.27, speed-design-0.9.28, speed-pro-0.9.29, squircle-pro-0.9.30]
@@ -176,10 +176,35 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: Konstantinovsk-RU-beta-${{ github.run_number }}
+          name: Konstantinovsk-RU-release-${{ github.run_number }}
           path: |
             output/*.apk
             output/build-info.json
             output/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+
+  release-check:
+    if: github.ref == 'refs/heads/squircle-pro-0.9.30'
+    uses: ./.github/workflows/check.yml
+    permissions:
+      contents: read
+
+  publish-v1:
+    needs: [build, release-check]
+    if: github.ref == 'refs/heads/squircle-pro-0.9.30'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Konstantinovsk-RU-release-${{ github.run_number }}
+          path: release-output
+      - name: Проверка и публикация официального выпуска 1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: bash scripts/publish-v1.sh

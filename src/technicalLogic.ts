@@ -1,5 +1,5 @@
 export const APP_VERSION='1.0.0';
-export const APP_STAGE='Beta';
+export const APP_STAGE='Release';
 export const APP_VERSION_LABEL=APP_VERSION+' '+APP_STAGE;
 export const badgeCount=(n:number)=>n>99?'99+':n>0?String(n):'';
 export function newerVersion(remote:unknown,local=APP_VERSION):boolean{
