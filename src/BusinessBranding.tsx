@@ -3,6 +3,8 @@ import {AppState,Image,ActivityIndicator} from 'react-native';
 import {View} from './SurfaceUI';
 import {Text} from './Typography';
 import {supabase} from './backend';
+import {mediaUrl} from './mediaCache';
+import {useNetworkStore} from './networkStore';
 import {Avatar,ProButton} from './DesignUI';
 import type {Colors} from './designTheme';
 import * as ImagePicker from 'expo-image-picker';
@@ -12,7 +14,7 @@ type Branding={avatar:boolean;cover:boolean;revision:number};
 const bucket='kr-business-branding';
 function Photo({id,kind,revision,c}:{id:string;kind:'avatar'|'cover';revision:number;c:Colors}){
  const [url,setUrl]=useState('');
- useEffect(()=>{setUrl('');const client=supabase;if(!client)return;let alive=true;const load=()=>{if(AppState.currentState!=='active')return;void client.storage.from(bucket).createSignedUrl(id+'/'+kind+'.jpg',120).then(({data,error})=>{if(alive)setUrl(error?'':data?.signedUrl||'');}).catch(()=>{if(alive)setUrl('');});};load();const t=setInterval(load,100000);return()=>{alive=false;clearInterval(t);};},[id,kind,revision]);
+ useEffect(()=>{setUrl('');const client=supabase;if(!client)return;let alive=true;const load=()=>{if(AppState.currentState!=='active'||useNetworkStore.getState().offline)return;void mediaUrl(bucket,id+'/'+kind+'.jpg',revision>0).then(url=>{if(alive)setUrl(url);}).catch(()=>{if(alive)setUrl('');});};load();const t=setInterval(load,45000);return()=>{alive=false;clearInterval(t);};},[id,kind,revision]);
  return url?<Image source={{uri:url,cache:'reload'}} onError={()=>setUrl('')} style={kind==='cover'?{width:'100%',height:140,borderRadius:24}:{width:76,height:76,borderRadius:38}}/>:null;
 }
 export function BusinessBranding({c,id,title,owner}:{c:Colors;id:string;title:string;owner:boolean}){
