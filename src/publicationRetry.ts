@@ -4,7 +4,7 @@ import {requestFor,missingIndices} from './publicationRetryLogic';
 import type {PublicationRequest} from './publicationRetryLogic';
 export type {PublicationRequest} from './publicationRetryLogic';
 type Status={id:string;published:boolean;bucket:string;keys:string[];missing:string[]};
-type Asset={uri:string;fileSize?:number;width?:number;height?:number;type?:string};
+type Asset={uri:string;fileSize?:number;width?:number;height?:number;type?:string|null};
 export async function publishOnce({uid,scope,payload,assets,request,prepare,progress}:{uid:string;scope:'profile'|'home'|'community';payload:Record<string,unknown>;assets:Asset[];request:{current:PublicationRequest|null};prepare:(index:number)=>Promise<ArrayBuffer>;progress?:(message:string)=>void}){
  const client=supabase;if(!client)throw Error('offline');
  const verify=async()=>{if((await client.auth.getSession()).data.session?.user.id!==uid)throw Error('Аккаунт изменился.');};
