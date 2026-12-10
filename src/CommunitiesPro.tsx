@@ -1,5 +1,6 @@
+import {useNetworkStore} from './networkStore';
 import React,{useEffect,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,BackHandler,Image,StyleSheet,ScrollView,Share} from 'react-native';
+import {ActivityIndicator,Alert,BackHandler,Image,StyleSheet,ScrollView,Share,AppState} from 'react-native';
 import {Pressable,View} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import * as ImagePicker from 'expo-image-picker';
@@ -52,7 +53,7 @@ const bucket='kr-community-media';
 const roleNames:Record<CommunityRole,string>={owner:'Владелец',admin:'Администратор',moderator:'Модератор',member:'Участник'};
 function Photo({id,kind,c,revision}:{id:string;kind:'avatar'|'cover';c:Colors;revision:number}){
  const [url,setUrl]=useState('');
- useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const signed=await mediaUrl(bucket,communityMediaKey(id,kind),revision>0);if(alive)setUrl(signed);};void load().catch(()=>{});const timer=setInterval(()=>void load().catch(()=>{}),45000);return()=>{alive=false;clearInterval(timer);};},[id,kind,revision]);
+ useEffect(()=>{let alive=true;setUrl('');const load=async()=>{if(!supabase)return;const signed=await mediaUrl(bucket,communityMediaKey(id,kind),revision>0);if(alive)setUrl(signed);};void load().catch(()=>{});const timer=setInterval(()=>{if(AppState.currentState==='active'&&!useNetworkStore.getState().offline)void load().catch(()=>{});},45000);return()=>{alive=false;clearInterval(timer);};},[id,kind,revision]);
  return url?<ExpoImage source={{uri:url}} cachePolicy="memory" onError={()=>setUrl('')} style={kind==='cover'?s.cover:s.avatar}/>:<View style={[kind==='cover'?s.cover:s.avatar,{backgroundColor:c.line}]}/>;
 }
 export function CommunitiesPro({colors:c,onProfile,initialCommunity,onOpened,initialInvite,onInviteOpened}:{colors:Colors;onProfile:()=>void;initialCommunity?:string|null;onOpened?:()=>void;initialInvite?:string|null;onInviteOpened?:()=>void}){

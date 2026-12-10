@@ -16,7 +16,8 @@ export function createSnapshotStore(now:()=>number=Date.now,maxEntries=16){
   const token=epoch;
   const task:Promise<T>=Promise.resolve().then(load).then(value=>{
    if(token!==epoch||owner!==uid||pending.get(key)!==task)throw Error('snapshot invalidated');
-   entries.delete(key);entries.set(key,{value,until:now()+Math.min(30000,Math.max(0,ttl))});
+   const time=now();for(const [k,v] of entries)if(v.until<=time)entries.delete(k);
+   entries.delete(key);entries.set(key,{value,until:time+Math.min(30000,Math.max(0,ttl))});
    while(entries.size>maxEntries){const first=entries.keys().next().value;if(first===undefined)break;entries.delete(first);}
    return value;
   }).finally(()=>{if(pending.get(key)===task)pending.delete(key);});
