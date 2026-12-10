@@ -13,13 +13,19 @@ jobs:
         with:
           node-version: '22'
       - run: python3 scripts/verify-apk-cert.py --self-test
-      - run: npm install
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
       - name: Отчёт об уязвимостях зависимостей
-        run: npm audit --omit=dev --json > npm-audit.json || true
+        run: |
+          npm audit --omit=dev --json > npm-audit.json || true
+          node scripts/audit-summary.cjs npm-audit.json >> "$GITHUB_STEP_SUMMARY"
+          npm ls --all --json > dependency-tree.json || true
       - uses: actions/upload-artifact@v4
         with:
           name: npm-audit-report
-          path: npm-audit.json
+          path: |
+            npm-audit.json
+            package-lock.json
+            dependency-tree.json
           retention-days: 7
       - run: npm run check:expo-deps
       - run: npx expo install --check

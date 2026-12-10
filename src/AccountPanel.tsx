@@ -1,4 +1,4 @@
-import {beginRecovery,clearRecovery,recoveryInProgress,recoveryPending} from './recoveryFlow';
+import {beginRecovery,clearRecovery,recoveryPending} from './recoveryFlow';
 import {SupportCenter} from './SupportCenter';
 import {MfaSettings} from './MfaSecurity';
 import {DeviceLockSettings} from './DeviceLock';
@@ -52,11 +52,11 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  const [bioOpen,setBioOpen]=useState(false),[bioDraft,setBioDraft]=useState('');
  const mediaMode=useMediaSettings(s=>s.mode),linkLimit=useMediaSettings(s=>s.limit);
  const [page,setPage]=useState<Page>('root'),[avatar,setAvatar]=useState(false),[cover,setCover]=useState(false),[status,setStatus]=useState(''),[counts,setCounts]=useState({friends:0,followers:0,following:0}),[verified,setVerified]=useState(false);
- const recovery=useRef(recoveryInProgress()),lock=useRef(false);
+ const recovery=useRef(false),lock=useRef(false);
  const savedProfile=useRef<Profile>(blank);
  useEffect(()=>{
   if(!supabase)return; const client=supabase;let alive=true;
-  const {data:{subscription}}=client.auth.onAuthStateChange((event,next)=>{if(!alive)return; if(event==='PASSWORD_RECOVERY'){if(next?.user.email)beginRecovery(next.user.email);recovery.current=true;setMode('newPassword');}else if(next&&recoveryPending(next.user.email)){recovery.current=true;setMode('newPassword');}else if(event==='SIGNED_OUT'){clearRecovery();recovery.current=false;clearRecovery();}setSession(next);setLoading(false);});
+  const {data:{subscription}}=client.auth.onAuthStateChange((event,next)=>{if(!alive)return; if(event==='PASSWORD_RECOVERY'){if(next?.user.email)beginRecovery(next.user.email);recovery.current=true;setMode('newPassword');}else if(next&&recoveryPending(next.user.email)){recovery.current=true;setMode('newPassword');}else if(event==='SIGNED_OUT'||next&&recovery.current){clearRecovery();recovery.current=false;setMode('login');}setSession(next);setLoading(false);});
   const update=()=>{if(AppState.currentState==='active')client.auth.startAutoRefresh();else client.auth.stopAutoRefresh();};
   update();const sub=AppState.addEventListener('change',update);
   client.auth.getSession().then(({data,error})=>{if(alive){if(error)setMessage(explain(error));if(data.session&&recoveryPending(data.session.user.email)){recovery.current=true;setMode('newPassword');}setSession(data.session);setLoading(false);}}).catch(()=>{if(alive){setMessage('Не удалось восстановить сеанс.');setLoading(false);}});
@@ -80,7 +80,7 @@ export function AccountPanel({colors:c,visible,themeLabel,themeContent,distribut
  const perform=async(fn:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(explain(e));}finally{lock.current=false;setBusy(false);}};
  const submit=()=>perform(async()=>{
   if(!supabase)return;const client=supabase;const address=normalizeEmail(email);
-  if(mode==='newPassword'){if(!validPassword(password))return;const {error}=await client.auth.updateUser({password});if(error)throw error;recovery.current=false;clearRecovery();switchMode('login');setMessage('Пароль изменён.');return;}
+  if(mode==='newPassword'){if(!validPassword(password))return;const current=await client.auth.getSession();if(!current.data.session||!recoveryPending(current.data.session.user.email)){clearRecovery();recovery.current=false;switchMode('login');throw Error('Сеанс восстановления завершён');}const {error}=await client.auth.updateUser({password});if(error)throw error;recovery.current=false;clearRecovery();switchMode('login');setMessage('Пароль изменён.');return;}
   if(!validEmail(address))return;
   if(mode==='login'){if(!validPassword(password))return;const {error}=await client.auth.signInWithPassword({email:address,password});if(error){if(error.code==='email_not_confirmed'){switchMode('confirm');setMessage('Почта не подтверждена. Введите ранее полученный код или запросите новый.');return;}throw error;}setPassword('');return;}
   if(mode==='signup'){if(!validPassword(password))return;const {data,error}=await client.auth.signUp({email:address,password});if(error)throw error;setPassword('');if(!data.session){switchMode('confirm');setMessage('Введите код из письма.');}return;}

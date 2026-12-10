@@ -5,3 +5,5 @@ test('automatic content loading obeys connection and preference',()=>{assert.equ
 test('cleanup restricted to stale app-owned temporary files',()=>{const now=100000000;assert.equal(staleTemporaryFile('kr-export-123.json',1,now),true);assert.equal(staleTemporaryFile('kr-export-123.json',now-1000,now),false);assert.equal(staleTemporaryFile('auth.db',1,now),false);assert.equal(staleTemporaryFile('kr-export-123.json',null,now),false);assert.equal(staleTemporaryFile('forward-00000000-0000-0000-0000-000000000001-123',1,now),true);});
 
 test('link cache trim retains most recent entries',()=>{const m=new Map([['a',1],['b',2],['c',3]]);trimMap(m,2);assert.deepEqual([...m.keys()],['b','c']);assert.equal(validLinkLimit(60),true);assert.equal(validLinkLimit(0),false);});
+
+test('stale update APK cleanup never targets arbitrary APKs',()=>{const now=100000000;assert.equal(staleTemporaryFile('konsta-update-0.9.48.apk',1,now),true);assert.equal(staleTemporaryFile('konsta-update-0.9.48.apk',now-10,now),false);assert.equal(staleTemporaryFile('other.apk',1,now),false);});
