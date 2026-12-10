@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {photoIndex,nearbyPhotos,photoStillSelected} from '../src/photoViewerLogic.ts';
+test('viewer starts at tapped frame and clamps invalid indices',()=>{assert.equal(photoIndex(['a','b','c'],1),1);assert.equal(photoIndex(['a','b'],9),1);assert.equal(photoIndex(['a'],-1),0);assert.equal(photoIndex([],4),0);});
+test('viewer loads only current frame and neighbours',()=>{const keys=['a','b','c','d','e'];assert.deepEqual(nearbyPhotos(keys,2),['b','c','d']);assert.deepEqual(nearbyPhotos(keys,0),['a','b']);assert.deepEqual(nearbyPhotos(keys,4),['d','e']);assert.equal(photoStillSelected(keys,'c'),true);assert.equal(photoStillSelected(keys,'removed'),false);});
