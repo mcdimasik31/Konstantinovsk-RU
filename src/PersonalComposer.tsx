@@ -1,3 +1,4 @@
+import {validMediaHeader} from './mediaFormat';
 import React,{useState,useRef} from 'react';
 import {View,Pressable} from './SurfaceUI';
 import {Image} from 'expo-image';
@@ -23,7 +24,7 @@ export function PersonalComposer({c,uid,onPublished,section='all'}:{c:Colors;uid
  if(kind!=='none'){if(kind==='image'&&assets.length>1){const g=await client.rpc('kr_post_gallery_prepare',{pid,extra:assets.length-1});if(g.error)throw g.error;}
  for(let i=0;i<assets.length;i++){setProgress('Загрузка '+(i+1)+' из '+assets.length);const a=assets[i];let bytes:ArrayBuffer;
  if(kind==='image'){const actions=Math.max(a.width,a.height)>1600?[{resize:a.width>=a.height?{width:1600}:{height:1600}}]:[];const img=await manipulateAsync(a.uri,actions,{compress:.83,format:SaveFormat.JPEG,base64:true});if(!img.base64)throw Error('Фото недоступно');bytes=decode(img.base64);}else{const f=new File(a.uri);if(!validMediaSize(f.size))throw Error('Видео до 20 МБ');bytes=await f.arrayBuffer();}
- if(!validMediaSize(bytes.byteLength))throw Error('Файл слишком большой');const key=i===0?mediaKey(uid,pid!,kind):uid+'/'+pid+'/gallery-'+i+'.jpg';paths.push(key);const u=await client.storage.from('kr-post-media').upload(key,bytes,{contentType:kind==='image'?'image/jpeg':'video/mp4',upsert:false,cacheControl:'0'});if(u.error)throw u.error;}
+ if(!validMediaSize(bytes.byteLength))throw Error('Файл слишком большой');if(!validMediaHeader(bytes,kind))throw Error('Выберите корректное фото или MP4-видео.');const key=i===0?mediaKey(uid,pid!,kind):uid+'/'+pid+'/gallery-'+i+'.jpg';paths.push(key);const u=await client.storage.from('kr-post-media').upload(key,bytes,{contentType:kind==='image'?'image/jpeg':'video/mp4',upsert:false,cacheControl:'0'});if(u.error)throw u.error;}
  const p=await client.rpc('kr_post_publish',{pid});if(p.error)throw p.error;published=true;}
  }catch(e){if(pid&&!published){await client.rpc('kr_post_delete',{pid});if(paths.length)await client.storage.from('kr-post-media').remove(paths);}throw e;}
  setOpen(false);setBody('');setAssets([]);onPublished(kind);});
