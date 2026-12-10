@@ -30,6 +30,8 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000b01'
 do $$ begin
  if public.kr_session_valid() or public.kr_is_active() or exists(select 1 from public.kr_my_sessions()) or exists(select 1 from public.kr_my_session_history()) then raise exception 'revoked token accepted';end if;
  if exists(select 1 from public.kr_profiles where id=auth.uid()) then raise exception 'revoked direct profile read';end if;
+ begin perform public.kr_my_export('profile');raise exception 'revoked export';exception when insufficient_privilege then null;end;
+ begin perform public.kr_deletion_request(false);raise exception 'revoked deletion';exception when insufficient_privilege then null;end;
 end $$;
 reset role;
 update public.kr_spam_limits set messages=5 where id=1;
