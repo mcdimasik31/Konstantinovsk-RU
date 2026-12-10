@@ -3,6 +3,7 @@ import {AppState,Animated,BackHandler,Image,Linking,Modal,RefreshControl,ScrollV
 import {Pressable,View} from './src/SurfaceUI';
 import {Text} from './src/Typography';
 import {DeviceLockGate} from './src/DeviceLock';
+import {recordStartup} from './src/performanceStats';
 import {preloadStartup} from './src/startupSync';
 import {startOutbox} from './src/textOutbox';
 import {registerMaintenance} from './src/maintenance';
@@ -69,7 +70,7 @@ function CityApp(){
 function CityShell({c,theme,themeLoaded,onTheme,accent,onAccent}:{c:Colors;theme:ThemePreference;themeLoaded:boolean;onTheme:(v:ThemePreference)=>void;accent:string;onAccent:(v:string)=>void}){
  const [tab,setTab]=useState<Tab>('Главная'),[communities,setCommunities]=useState(false),[cityService,setCityService]=useState<CityCategory|null>(null),[composeRequest,setComposeRequest]=useState(0),[searchRequest,setSearchRequest]=useState(0),[notice,setNotice]=useState(false),[splash,setSplash]=useState(true);
  const [bootReady,setBootReady]=useState(false);
- useEffect(()=>{let alive=true;const done=()=>{if(alive)setBootReady(true);};const deadline=setTimeout(done,2500);void preloadStartup().catch(()=>{}).finally(()=>{clearTimeout(deadline);done();});return()=>{alive=false;clearTimeout(deadline);};},[]);
+ useEffect(()=>{let alive=true;const started=Date.now();const done=()=>{if(alive){recordStartup(Date.now()-started);setBootReady(true);}};const deadline=setTimeout(done,2500);void preloadStartup().catch(()=>{}).finally(()=>{clearTimeout(deadline);done();});return()=>{alive=false;clearTimeout(deadline);};},[]);
  useFirstPermissions(!splash);
  const fade=useRef(new Animated.Value(1)).current,scroll=useRef<ScrollView>(null),reduced=useReducedMotion(),toast=useToast();
  useEffect(()=>{if(!themeLoaded||!bootReady)return;const t=setTimeout(()=>{if(reduced){setSplash(false);return;}Animated.timing(fade,{toValue:0,duration:280,useNativeDriver:true}).start(({finished})=>{if(finished)setSplash(false);});},650);return()=>{clearTimeout(t);fade.stopAnimation();};},[fade,themeLoaded,reduced,bootReady]);
