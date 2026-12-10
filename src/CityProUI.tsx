@@ -3,6 +3,8 @@ import {Alert,AppState,ActivityIndicator,Image,Linking,ScrollView,StyleSheet} fr
 import {Pressable,View} from './SurfaceUI';
 import {Text,TextInput} from './Typography';
 import {supabase} from './backend';
+import {useOffline} from './networkStore';
+import {Icon} from './Icons';
 import type {Colors} from './designTheme';
 import type {CityCategory} from './cityLogic';
 import type {ShareKind} from './governanceLogic';
@@ -11,7 +13,7 @@ import {useStaff,VerifiedBadge,ShareObject} from './GovernanceUI';
 import {ProButton} from './DesignUI';
 import {Sheet,PhotoViewer} from './ExperienceUI';
 import {FilterStrip,CategoryGroup,CategoryRow} from './CategoryUI';
-import {alertCategories,monthKey,monthDays,coordinates,mapUrl,plotPoints,galleryKey,reminderTime,distanceKm} from './cityProLogic';
+import {alertCategories,monthKey,monthDays,coordinates,mapUrl,plotPoints,galleryKey,reminderTime,distanceKm,searchTerm,searchKey,rankSearchHits,searchHitLabel} from './cityProLogic';
 import type {AlertKind} from './cityProLogic';
 import {eventReminder,cancelEventReminder,scheduleEventReminder} from './eventReminders';
 import * as ImagePicker from 'expo-image-picker';
@@ -109,12 +111,30 @@ export function CityPolls({c,uid}:{c:Colors;uid:string}){
 }
 
 type SearchHit={id:string;kind:ShareKind;title:string;subtitle:string;category:string};
-export function GlobalSearch({c,open,onClose,onLink}:{c:Colors;open:boolean;onClose:()=>void;onLink:(url:string)=>void}){
- const uid=useUid();return <Sheet c={c} title="Поиск по городу" open={open} onClose={onClose}>{open&&<ProButton c={c} label="Открыть ссылку или QR" icon="share" onPress={()=>onLink('')}/>}{open&&uid?<SearchSession key={uid} c={c} onLink={onLink}/>:<Msg c={c} value="Войдите в аккаунт для поиска."/>}</Sheet>;
+type SearchActions={onLink:(url:string)=>void;onProfile:(id:string)=>void;onCommunity:(id:string)=>void};
+export function GlobalSearch({c,open,onClose,onLink,onProfile,onCommunity}:{c:Colors;open:boolean;onClose:()=>void}&SearchActions){
+ const uid=useUid();return <Sheet c={c} title="Глобальный поиск" open={open} onClose={onClose}>{open&&uid?<SearchSession key={uid} c={c} onLink={onLink} onProfile={onProfile} onCommunity={onCommunity}/>:open?<Msg c={c} value="Войдите в аккаунт для поиска."/>:null}{open&&<ProButton c={c} label="Открыть ссылку или QR" icon="share" onPress={()=>onLink('')}/>}</Sheet>;
 }
-function SearchSession({c,onLink}:{c:Colors;onLink:(url:string)=>void}){
- const [query,setQuery]=useState(''),[kind,setKind]=useState(''),[rows,setRows]=useState<SearchHit[]>([]),[done,setDone]=useState(false),{busy,error,run}=useTask();
- const search=(filter=kind)=>void run(async()=>{setRows((await rpc('kr_global_search',{query_text:query.trim(),kind_filter:filter})||[]) as SearchHit[]);setDone(true);});
- return <><Field c={c} label="Имя, @адрес, товар, новость…" value={query} onChange={v=>{setQuery(v);setDone(false);setRows([]);}} max={70}/><FilterStrip c={c} disabled={busy} items={['','profile','post','community','market','business','events','city'].map((k,i)=>({key:k,label:['Все','Люди','Новости','Сообщества','Товары','Бизнес','Афиша','Сервисы'][i],selected:k===kind,onPress:()=>{setKind(k);setRows([]);setDone(false);if(query.trim().length>=2)search(k);}}))}/><ProButton c={c} label="Найти" primary disabled={busy||query.trim().length<2} onPress={()=>search()}/>{rows.map(r=><Pressable key={r.kind+r.id} disabled={busy} onPress={()=>void run(async()=>{const token=await rpc('kr_share_create',{entity_kind:r.kind,item:r.id});onLink(shareUrl(String(token)));})}><Box c={c}><Text style={{color:c.text,fontWeight:'700'}}>{r.title||'Публикация'}</Text><Msg c={c} value={r.subtitle}/></Box></Pressable>)}{done&&!rows.length&&<Msg c={c} value="Ничего не найдено."/>}<Status c={c} busy={busy} error={error}/></>;
+function SearchSession({c,onLink,onProfile,onCommunity}:{c:Colors}&SearchActions){
+ const offline=useOffline(),[query,setQuery]=useState(''),[kind,setKind]=useState(''),[rows,setRows]=useState<SearchHit[]>([]),[done,setDone]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0),[opening,setOpening]=useState<string|null>(null);
+ const generation=useRef(0),alive=useRef(true),openingLock=useRef(false);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++;};},[]);
+ const term=searchTerm(query),key=searchKey(term,kind);
+ const invalidate=()=>{generation.current++;setRows([]);setDone(false);setError('');setBusy(false);};
+ useEffect(()=>{const token=++generation.current;setRows([]);setDone(false);setError('');if(!term||offline){setBusy(false);return;}setBusy(true);
+  const timer=setTimeout(()=>{void rpc('kr_global_search',{query_text:term,kind_filter:kind}).then(data=>{if(alive.current&&token===generation.current){setRows(rankSearchHits((data||[]) as SearchHit[],term));setDone(true);}}).catch(()=>{if(alive.current&&token===generation.current)setError('Не удалось выполнить поиск. Проверьте подключение и повторите попытку.');}).finally(()=>{if(alive.current&&token===generation.current)setBusy(false);});},350);
+  return()=>{clearTimeout(timer);if(token===generation.current)generation.current++;};
+ },[key,revision,offline]);
+ const openHit=(r:SearchHit)=>{if(openingLock.current||offline)return;if(r.kind==='profile'){onProfile(r.id);return;}if(r.kind==='community'){onCommunity(r.id);return;}
+  openingLock.current=true;const token=generation.current;setOpening(r.kind+r.id);setError('');void rpc('kr_share_create',{entity_kind:r.kind,item:r.id}).then(value=>{if(alive.current&&token===generation.current&&value)onLink(shareUrl(String(value)));}).catch(()=>{if(alive.current&&token===generation.current)setError('Объект недоступен. Попробуйте обновить результаты.');}).finally(()=>{openingLock.current=false;if(alive.current)setOpening(null);});};
+ const refresh=()=>{invalidate();setRevision(v=>v+1);};
+ return <><View style={{flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1}}><TextInput accessibilityLabel="Глобальный поиск" value={query} onChangeText={v=>{if(searchKey(v,kind)!==key)invalidate();setQuery(v);}} placeholder="Имя, @адрес, товар, новость…" placeholderTextColor={c.muted} maxLength={70} autoCorrect={false} returnKeyType="search" onSubmitEditing={refresh} style={[s.input,{color:c.text,borderColor:c.line,backgroundColor:c.subtle}]}/></View>{!!query&&<Pressable accessibilityRole="button" accessibilityLabel="Очистить поиск" onPress={()=>{invalidate();setQuery('');}} style={{width:44,height:44,borderRadius:18,backgroundColor:c.soft,alignItems:'center',justifyContent:'center'}}><Icon name="close" color={c.muted}/></Pressable>}</View>
+ <FilterStrip c={c} items={['','profile','post','community','market','business','events','city'].map((k,i)=>({key:k,label:['Все','Люди','Публикации','Сообщества','Товары','Бизнес','Афиша','Сервисы'][i],selected:k===kind,onPress:()=>{if(k!==kind){invalidate();setKind(k);}}}))}/>
+ {!term&&<Msg c={c} value="Введите минимум два символа. Поиск начнётся автоматически."/>}{offline&&<Msg c={c} value="Нет интернета. Поиск продолжится после восстановления подключения."/>}
+ {busy&&<ActivityIndicator color={c.accent}/>}
+ {done&&!busy&&<Msg c={c} value={rows.length?'Показано результатов: '+rows.length:'Ничего не найдено. Попробуйте другой запрос.'}/>}
+ {rows.map(r=><Pressable accessibilityRole="button" accessibilityLabel={(r.title||'Публикация')+' · '+searchHitLabel(r)} key={r.kind+r.id} disabled={!!opening||offline} onPress={()=>openHit(r)}><Box c={c}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{width:44,height:44,borderRadius:16,backgroundColor:c.soft,alignItems:'center',justifyContent:'center'}}><Icon name={r.kind==='profile'?'user':r.kind==='community'?'communities':r.kind==='post'?'grid':r.category==='market'?'market':r.category==='events'?'events':r.category==='business'?'business':'places'} color={c.text}/></View><View style={{flex:1,gap:3}}><Text numberOfLines={2} style={{color:c.text,fontWeight:'700'}}>{r.title||'Публикация'}</Text><Msg c={c} value={searchHitLabel(r)+(r.subtitle?' · '+r.subtitle:'')}/></View>{opening===r.kind+r.id?<ActivityIndicator color={c.muted}/>:<Icon name="arrow" size={18} color={c.muted}/>}</View></Box></Pressable>)}
+ {!!error&&<><Text accessibilityLiveRegion="polite" style={{color:c.text}}>{error}</Text><ProButton c={c} label="Повторить поиск" disabled={offline||!term||busy||!!opening} onPress={refresh}/></>}
+ {done&&rows.length>0&&<Msg c={c} value="Отображаются первые совпадения по выбранным категориям. Уточните запрос, если нужного объекта нет."/>}</>;
 }
 const s=StyleSheet.create({box:{borderWidth:StyleSheet.hairlineWidth,borderRadius:18,padding:12,gap:9},input:{borderWidth:1,borderRadius:13,minHeight:46,padding:11}});
