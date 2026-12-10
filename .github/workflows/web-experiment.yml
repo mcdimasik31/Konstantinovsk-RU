@@ -1,0 +1,66 @@
+name: HTML/CSS — экспериментальная сборка
+on:
+  push:
+    branches: [html-css-experimental]
+    paths: ['web-experiment/**', '.github/workflows/web-experiment.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: web-lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web:
+    if: github.ref == 'refs/heads/html-css-experimental'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check web-experiment/site/app.mjs && node --check web-experiment/site/model.mjs && node --test web-experiment/tests/*.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Konstantinovsk-Web-Lab-HTML
+          path: web-experiment/site/
+          if-no-files-found: error
+  apk:
+    if: github.ref == 'refs/heads/html-css-experimental'
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0' 'build-tools;35.0.0'
+      - run: gradle --no-daemon -p web-experiment/mobile :app:assembleDebug
+      - name: Проверка экспериментального APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=web-experiment/mobile/app/build/outputs/apk/debug/app-debug.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='ru.konstantinovsk.webtest'"
+          "$tools/apksigner" verify "$apk"
+          python3 - "$apk" <<'PY'
+          import sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for p in ['index.html','style.css','app.mjs','model.mjs']:
+                  assert 'assets/'+p in z.namelist(),p
+              assert z.testzip() is None
+          PY
+          mkdir -p web-lab-output
+          cp "$apk" web-lab-output/Konstantinovsk-Web-Lab-0.1.0.apk
+          cd web-lab-output && sha256sum *.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Konstantinovsk-Web-Lab-APK
+          path: web-lab-output/
+          if-no-files-found: error
+          retention-days: 14

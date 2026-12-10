@@ -1,0 +1,8 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {seed,route,addPost,toggle,comment,send,search,filterPosts,normalize,load,save,STORAGE_KEY,SERVICES} from '../site/model.mjs';
+test('routes and removed features',()=>{assert.equal(route('#community'),'community');assert.equal(route('#stories'),'home');assert.equal(route('#music'),'home');assert.equal(route('#map'),'home');assert.equal(SERVICES.length,8);});
+test('home write protection and isolation',()=>{const s=seed();assert.equal(addPost(s,'home','no','x'),s);const n=addPost(s,'community','  Test  ','x');assert.equal(n.posts[0].body,'Test');assert.equal(filterPosts(n,'home','all').length,1);assert.equal(filterPosts(n,'community','all').length,2);assert.equal(addPost(n,'community','duplicate','x'),n);});
+test('profile posts, reactions, comments, saved',()=>{let s=addPost(seed(),'profile','hello','p');s=toggle(s,'p','liked');s=toggle(s,'p','saved');s=comment(s,'p',' hi ');assert.equal(filterPosts(s,'profile','saved')[0].liked,true);assert.deepEqual(s.posts[0].comments,['hi']);assert.equal(filterPosts(s,'community','all').some(p=>p.id==='p'),false);});
+test('local chat and search',()=>{const s=send(seed(),' hello ');assert.equal(s.messages.at(-1).body,'hello');assert.equal(send(s,' '),s);assert.equal(search(s,'работа')[0].route,'jobs');assert.equal(search(s,'а').length,0);});
+test('local storage and invalid input',()=>{const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};const s=seed();s.theme='light';assert.equal(save(storage,s),true);assert.equal(load(storage).theme,'light');map.set(STORAGE_KEY,'{bad');assert.equal(load(storage).theme,'system');assert.equal(normalize({theme:'bad'}).theme,'system');assert.equal(save(null,s),false);});
