@@ -37,4 +37,20 @@ select set_config('request.jwt.claims','{"session_id":"00000000-0000-0000-0000-0
 do $$ begin
  if public.kr_mfa_required() or not public.kr_is_active() or exists(select 1 from public.kr_security_alerts()) then raise exception 'unrelated account denied or leaked';end if;
 end $$;
+insert into public.kr_profiles(id,display_name,username) values(auth.uid(),'Security reader','securityd02');
+select public.kr_friend_requests_set(false);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000d01',true);
+select set_config('request.jwt.claims','{"session_id":"00000000-0000-0000-0000-000000000e02","aal":"aal2"}',true);
+do $$ begin
+ begin perform public.kr_social_action('00000000-0000-0000-0000-000000000d02','request_friend');raise exception 'friend policy bypass';exception when raise_exception then if sqlerrm<>'Пользователь не принимает новые заявки' then raise;end if;end;
+end $$;
+select public.kr_social_action('00000000-0000-0000-0000-000000000d02','block');
+do $$ begin
+ if not exists(select 1 from public.kr_blocked_search('securityd02',0) where blocked and not full_profile and bio='') then raise exception 'blocked search failed';end if;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000d02',true);
+select set_config('request.jwt.claims','{"session_id":"00000000-0000-0000-0000-000000000e03","aal":"aal1"}',true);
+do $$ begin
+ if exists(select 1 from public.kr_blocked_search('',0)) then raise exception 'foreign blocked list leaked';end if;
+end $$;
 rollback;

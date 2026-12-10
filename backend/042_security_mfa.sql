@@ -110,4 +110,40 @@ drop trigger if exists kr_security_join_guard on public.kr_community_members;
 create trigger kr_security_join_guard after insert on public.kr_community_members for each row execute function public.kr_community_rate_guard();
 revoke all on function public.kr_mfa_required(),public.kr_security_alerts(),public.kr_security_review(uuid[]),public.kr_community_rate_guard() from public,anon,authenticated;
 grant execute on function public.kr_mfa_required(),public.kr_security_alerts(),public.kr_security_review(uuid[]) to authenticated;
+-- Friend request policy is separate from profile visibility and enforced for older clients too.
+create table if not exists public.kr_friend_request_settings(user_id uuid primary key references public.kr_profiles on delete cascade,accept_requests boolean not null default true);
+alter table public.kr_friend_request_settings enable row level security;
+revoke all on public.kr_friend_request_settings from public,anon,authenticated;
+create or replace function public.kr_friend_requests_get()
+returns boolean language sql stable security definer set search_path='' as $$
+ select coalesce((select s.accept_requests from public.kr_friend_request_settings s where s.user_id=public.kr_active_uid()),true)
+$$;
+create or replace function public.kr_friend_requests_set(enabled boolean)
+returns void language plpgsql security definer set search_path='' as $$
+declare me uuid:=public.kr_active_uid();
+begin
+ if me is null or enabled is null then raise exception 'Недоступно' using errcode='42501';end if;
+ insert into public.kr_friend_request_settings(user_id,accept_requests) values(me,enabled) on conflict(user_id) do update set accept_requests=excluded.accept_requests;
+end $$;
+create or replace function public.kr_friend_request_guard()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare recipient uuid;
+begin
+ if new.accepted or new.requester is null then return new;end if;
+ recipient:=case when new.requester=new.lo then new.hi else new.lo end;
+ if exists(select 1 from public.kr_friend_request_settings s where s.user_id=recipient and not s.accept_requests) then raise exception 'Пользователь не принимает новые заявки' using errcode='P0001';end if;
+ return new;
+end $$;
+drop trigger if exists kr_friend_request_privacy on public.kr_friendships;
+create trigger kr_friend_request_privacy after insert on public.kr_friendships for each row execute function public.kr_friend_request_guard();
+create or replace function public.kr_blocked_search(query_text text default '',page_offset integer default 0)
+returns table(id uuid,display_name text,username text,bio text,status text,avatar boolean,cover boolean,verified boolean,full_profile boolean,following boolean,friend_state text,blocked boolean)
+language sql stable security definer set search_path='' as $$
+ select p.id,p.display_name,p.username,''::text,''::text,false,false,p.verified,false,false,'none'::text,true
+ from public.kr_blocks b join public.kr_profiles p on p.id=b.target
+ where b.blocker=public.kr_active_uid() and char_length(btrim(query_text))<=70 and (btrim(query_text)='' or (char_length(ltrim(btrim(query_text),'@'))>=2 and (strpos(lower(p.display_name),lower(btrim(query_text)))>0 or strpos(lower(p.username),lower(ltrim(btrim(query_text),'@')))>0)))
+ order by p.display_name,p.id limit 30 offset greatest(0,least(coalesce(page_offset,0),3000))
+$$;
+revoke all on function public.kr_friend_requests_get(),public.kr_friend_requests_set(boolean),public.kr_friend_request_guard(),public.kr_blocked_search(text,integer) from public,anon,authenticated;
+grant execute on function public.kr_friend_requests_get(),public.kr_friend_requests_set(boolean),public.kr_blocked_search(text,integer) to authenticated;
 commit;
