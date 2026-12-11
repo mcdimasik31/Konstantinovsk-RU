@@ -14,13 +14,15 @@ public final class MainActivity extends Activity {
  private static final String HOST="appassets.androidplatform.net";
  private static final String HOME="https://"+HOST+"/assets/index.html";
  private WebView web;
+ private NativeBridge bridge;
  private static final Map<String,String> MIME=new java.util.HashMap<>();
- static { MIME.put("index.html","text/html"); MIME.put("style.css","text/css"); MIME.put("app.mjs","text/javascript"); MIME.put("model.mjs","text/javascript"); MIME.put("ui.mjs","text/javascript"); MIME.put("backend.mjs","text/javascript"); MIME.put("cache.mjs","text/javascript"); MIME.put("server-ui.mjs","text/javascript"); MIME.put("server-config.mjs","text/javascript"); MIME.put("social.mjs","text/javascript"); MIME.put("messenger.mjs","text/javascript"); MIME.put("messenger-ui.mjs","text/javascript"); MIME.put("city.mjs","text/javascript"); MIME.put("city-ui.mjs","text/javascript"); }
+ static { MIME.put("index.html","text/html"); MIME.put("style.css","text/css"); MIME.put("app.mjs","text/javascript"); MIME.put("model.mjs","text/javascript"); MIME.put("ui.mjs","text/javascript"); MIME.put("backend.mjs","text/javascript"); MIME.put("cache.mjs","text/javascript"); MIME.put("server-ui.mjs","text/javascript"); MIME.put("server-config.mjs","text/javascript"); MIME.put("social.mjs","text/javascript"); MIME.put("messenger.mjs","text/javascript"); MIME.put("messenger-ui.mjs","text/javascript"); MIME.put("city.mjs","text/javascript"); MIME.put("city-ui.mjs","text/javascript"); MIME.put("native.mjs","text/javascript"); MIME.put("native-ui.mjs","text/javascript"); }
  private static boolean local(Uri u){return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getPort()==-1&&u.getUserInfo()==null&&u.getQuery()==null;}
  private static boolean allowedNetwork(Uri u,WebResourceRequest r){String host=BuildConfig.WEB_LAB_HOST;String path=u.getPath();String method=r.getMethod();return !host.isEmpty()&&"https".equals(u.getScheme())&&host.equals(u.getHost())&&u.getPort()==-1&&u.getUserInfo()==null&&!r.isForMainFrame()&&path!=null&&("GET".equals(method)||"POST".equals(method)||"OPTIONS".equals(method))&&(path.startsWith("/auth/v1/")||path.startsWith("/rest/v1/")||path.startsWith("/storage/v1/object/sign/"));}
  private WebResourceResponse denied(){return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
+  getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
   FrameLayout root=new FrameLayout(this);
   root.setBackgroundColor(0xff09090b);
   web=new WebView(this);
@@ -46,9 +48,12 @@ public final class MainActivity extends Activity {
     try{return new WebResourceResponse(mime,"UTF-8",getAssets().open(file));}catch(IOException e){return denied();}
    }
   });
+  bridge=new NativeBridge(this,web);
   if(b==null||web.restoreState(b)==null)web.loadUrl(HOME);
  }
  @Override protected void onSaveInstanceState(Bundle out){web.saveState(out);super.onSaveInstanceState(out);}
  @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
- @Override protected void onDestroy(){web.destroy();super.onDestroy();}
+ @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){super.onActivityResult(requestCode,resultCode,data);if(bridge!=null)bridge.activityResult(requestCode,resultCode,data);}
+ @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){super.onRequestPermissionsResult(code,permissions,results);if(bridge!=null)bridge.permissionResult(code);}
+ @Override protected void onDestroy(){if(bridge!=null)bridge.close();web.destroy();super.onDestroy();}
 }

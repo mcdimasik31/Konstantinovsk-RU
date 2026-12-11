@@ -4,7 +4,8 @@ import {isId,canPublishCommunity,publicationOperation} from './social.mjs';
 import {createMessenger} from './messenger-ui.mjs';
 import {createCity} from './city-ui.mjs';
 import {isCategory} from './city.mjs';
-const backend=createBackend(SERVER_CONFIG);
+import {native,sessionStore} from './native.mjs';
+const backend=createBackend(SERVER_CONFIG,{sessionStore});
 const messenger=createMessenger(backend);
 const city=createCity(backend);
 export const serverConfigured=()=>backend.enabled;
@@ -87,14 +88,16 @@ function showCommunity(container,e,force){
 }
 function mount(force=false){messenger.stop();city.stop();
  if(!host?.isConnected)return;const e=++sequence,owner=backend.uid();if(owner!==activeOwner){resetSocial();activeOwner=owner;}
- host.replaceChildren();host.append(card(el('h2','','CITY PRO · 0.6.0'),message('Отдельный тестовый сервер. Реальные действия выполняются только на нём.')));
+ host.replaceChildren();host.append(card(el('h2','','ANDROID PRO · 0.7.0'),message('Отдельный тестовый сервер. Реальные действия выполняются только на нём.')));
  if(!backend.enabled){host.append(card(message('Тестовый Supabase не настроен. Добавьте WEB_LAB_SUPABASE_URL и WEB_LAB_SUPABASE_PUBLISHABLE_KEY.')));return;}
  if(!owner){
   const email=field('Email тестового аккаунта',254);email.type='email';email.autocomplete='username';const password=field('Пароль',300);password.type='password';password.autocomplete='current-password';
-  const enter=button('Войти',async()=>{if(busy)return;busy=true;enter.disabled=true;lastError='';const secret=password.value;password.value='';try{await backend.login(email.value.trim(),secret);void backend.prefetch();}catch(err){lastError=String(err.message||'Ошибка входа');}finally{busy=false;if(host?.isConnected)mount();}},'primary');
-  host.append(card(email,password,enter,...(lastError?[message(lastError)]:[]),message('Сеанс хранится только в памяти.')));return;
+  const remember=el('input');remember.type='checkbox';const rememberLabel=el('label','row','Сохранить вход на этом устройстве');rememberLabel.append(remember);const nativeOptions=group('stack');
+  const enter=button('Войти',async()=>{if(busy)return;busy=true;enter.disabled=true;lastError='';const secret=password.value;password.value='';try{await backend.login(email.value.trim(),secret,{remember:remember.checked});void backend.prefetch();}catch(err){lastError=String(err.message||'Ошибка входа');}finally{busy=false;if(host?.isConnected)mount();}},'primary');
+  if(native.available)void native.call('info').then(info=>{if(sequence!==e||!nativeOptions.isConnected)return;if(info.secure)nativeOptions.append(rememberLabel);if(info.saved){const resume=button('Восстановить вход',async()=>{if(busy)return;busy=true;resume.disabled=true;try{await backend.restore();lastError='';void backend.prefetch();}catch(err){lastError=String(err.message||'Ошибка восстановления');}finally{busy=false;if(host?.isConnected)mount();}},'primary');nativeOptions.append(resume,button('Удалить сохранённый вход',async()=>{if(busy)return;busy=true;try{await backend.forget();lastError='';}catch(err){lastError=String(err.message||'Ошибка Android');}finally{busy=false;mount();}}));}if(!info.secure)nativeOptions.append(message('Для сохранения входа настройте PIN или пароль Android.'));}).catch(()=>{});
+  host.append(card(email,password,nativeOptions,enter,...(lastError?[message(lastError)]:[]),message('Пароль не сохраняется. В браузере сеанс только в памяти; в Android можно сохранить зашифрованный токен и восстановить вход после системного подтверждения.')));return;
  }
- const bar=choose(tabs,selected,openTab),container=group('stack');host.append(card(group('row spread',el('h3','','Тестовый аккаунт'),button('Выйти',()=>{lastError='';void backend.logout();resetSocial();mount();})),bar,button('Обновить',()=>mount(true)),...(notice?[message(notice)]:[])),container);
+ const bar=choose(tabs,selected,openTab),container=group('stack');host.append(card(group('row spread',el('h3','','Тестовый аккаунт'),button('Выйти',async()=>{if(busy)return;busy=true;lastError='';try{await backend.logout();}catch(err){lastError=String(err.message||'Не удалось очистить сохранённый вход');}finally{busy=false;resetSocial();mount();}})),bar,button('Обновить',()=>mount(true)),...(notice?[message(notice)]:[]),...(backend.storageWarning()?[message(backend.storageWarning())]:[])),container);
  if(selected==='profile'||selected==='people'&&person)showProfile(container,e,force);
  else if(selected==='people')showPeople(container,e,force);
  else if(selected==='communities')community?showCommunity(container,e,force):showCatalog(container,e,force);

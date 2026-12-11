@@ -10,10 +10,12 @@ android {
   applicationId 'ru.konstantinovsk.webtest'
   minSdk 23
   targetSdk 35
-  versionCode 6
+  versionCode 7
   buildConfigField 'String','WEB_LAB_HOST','"'+labHost+'"'
-  versionName '0.6.0-web'
+  versionName '0.7.0-web'
  }
  sourceSets { main { assets.srcDirs = ['../../site'] } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
+
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }

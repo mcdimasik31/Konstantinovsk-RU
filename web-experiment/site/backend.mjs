@@ -12,11 +12,11 @@ export function signedAssetUrl(origin,raw){
  if(typeof raw!=='string'||raw.length>2000||/[\\\s]/.test(raw))return null;
  try{const u=new URL(raw.startsWith('/object/sign/')?'/storage/v1'+raw:raw,origin);return u.origin===origin&&u.pathname.startsWith('/storage/v1/object/sign/')&&u.searchParams.has('token')&&!u.username&&!u.password&&!u.hash?u.href:null;}catch{return null;}
 }
-export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(),makeBlob=URL.createObjectURL.bind(URL),dropBlob=URL.revokeObjectURL.bind(URL)}={}){
+export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(),makeBlob=URL.createObjectURL.bind(URL),dropBlob=URL.revokeObjectURL.bind(URL),sessionStore=null}={}){
  const enabled=validConfig(config),cache=createCache({now}),pool=createPool(3),mediaPool=createPool(2),bytePool=createPool(2),media=new Map(),mediaPending=new Map();
- let session=null,epoch=0,refreshTask=null,guardTask=null,guardAt=0,authBusy=false;const controllers=new Set();
+ let remember=false,storageWarning='',session=null,epoch=0,refreshTask=null,guardTask=null,guardAt=0,authBusy=false;const controllers=new Set();
  const assertEpoch=e=>{if(e!==epoch)throw Error('Сеанс изменился');};
- function clear(){epoch++;session=null;guardAt=0;guardTask=null;refreshTask=null;cache.clear();for(const c of controllers)c.abort();controllers.clear();for(const x of media.values())dropBlob(x.url);media.clear();mediaPending.clear();}
+ function clear(){epoch++;remember=false;session=null;guardAt=0;guardTask=null;refreshTask=null;cache.clear();for(const c of controllers)c.abort();controllers.clear();for(const x of media.values())dropBlob(x.url);media.clear();mediaPending.clear();}
  async function request(path,{method='POST',body,token,blob=false,mediaKind='image'}={}){
   if(!enabled)throw Error('Тестовый сервер не настроен');
   const target=new URL(path,config.url);if(target.origin!==config.url)throw Error('Недопустимый адрес');
@@ -31,11 +31,25 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   }finally{clearTimeout(timer);controllers.delete(c);}
  }
  function parseSession(v){if(!uuid(v?.user?.id)||typeof v.access_token!=='string'||!v.access_token||typeof v.refresh_token!=='string'||!v.refresh_token||!Number.isFinite(Number(v.expires_in))||Number(v.expires_in)<=0)throw Error('Некорректный ответ авторизации');return {uid:v.user.id,access:v.access_token,refresh:v.refresh_token,until:now()+Number(v.expires_in)*1000};}
- async function access(){if(!session)throw Error('Войдите в тестовый аккаунт');if(session.until>now()+30000)return session.access;if(refreshTask)return refreshTask;const e=epoch,old=session;let task;task=request('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:old.refresh}}).then(v=>{assertEpoch(e);const next=parseSession(v);if(next.uid!==old.uid)throw Error('Аккаунт изменился');session=next;guardAt=0;return next.access;}).catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(refreshTask===task)refreshTask=null;});refreshTask=task;return task;}
+ async function persist(e){
+  if(!remember||!sessionStore||!session)return;
+  assertEpoch(e);try{await sessionStore.save({uid:session.uid,refresh:session.refresh});assertEpoch(e);}catch(err){if(e!==epoch)throw err;remember=false;storageWarning='Не удалось сохранить вход; сеанс доступен только в памяти.';await sessionStore.clear().catch(()=>{});}
+ }
+ async function forget(){remember=false;if(sessionStore)await sessionStore.clear();}
+ async function access(){if(!session)throw Error('Войдите в тестовый аккаунт');if(session.until>now()+30000)return session.access;if(refreshTask)return refreshTask;const e=epoch,old=session;let task;task=request('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:old.refresh}}).then(async v=>{assertEpoch(e);const next=parseSession(v);if(next.uid!==old.uid)throw Error('Аккаунт изменился');session=next;guardAt=0;await persist(e);assertEpoch(e);return next.access;}).catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(refreshTask===task)refreshTask=null;});refreshTask=task;return task;}
  async function rpcRaw(name,args,token){return request('/rest/v1/rpc/'+name,{body:args,token});}
- async function guard(force=false){if(!session)throw Error('Войдите в тестовый аккаунт');if(!force&&guardAt&&now()-guardAt<15000&&session.until>now()+30000)return;if(guardTask)return guardTask;const e=epoch;let task;task=(async()=>{const token=await access();assertEpoch(e);const mfa=await rpcRaw('kr_mfa_required',{},token);if(mfa!==false)throw Error('Для этого аккаунта требуется MFA. Web Lab пока не поддерживает второй фактор.');const ok=await rpcRaw('kr_session_touch',{platform_value:'android',version_value:'0.6.0'},token);assertEpoch(e);if(ok!==true)throw Error('Сеанс не подтверждён сервером');guardAt=now();})().catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(guardTask===task)guardTask=null;});guardTask=task;return task;}
- async function login(email,password){if(authBusy)throw Error('Вход уже выполняется');authBusy=true;clear();const e=epoch;try{const v=await request('/auth/v1/token?grant_type=password',{body:{email,password}});assertEpoch(e);session=parseSession(v);await guard(true);assertEpoch(e);return session.uid;}catch(err){if(e===epoch)clear();throw err;}finally{authBusy=false;}}
- async function logout(){const token=session?.access;clear();if(token)await request('/auth/v1/logout?scope=local',{token}).catch(()=>{});}
+ async function guard(force=false){if(!session)throw Error('Войдите в тестовый аккаунт');if(!force&&guardAt&&now()-guardAt<15000&&session.until>now()+30000)return;if(guardTask)return guardTask;const e=epoch;let task;task=(async()=>{const token=await access();assertEpoch(e);const mfa=await rpcRaw('kr_mfa_required',{},token);if(mfa!==false)throw Error('Для этого аккаунта требуется MFA. Web Lab пока не поддерживает второй фактор.');const ok=await rpcRaw('kr_session_touch',{platform_value:'android',version_value:'0.7.0'},token);assertEpoch(e);if(ok!==true)throw Error('Сеанс не подтверждён сервером');guardAt=now();})().catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(guardTask===task)guardTask=null;});guardTask=task;return task;}
+ async function login(email,password,options={}){
+  if(authBusy)throw Error('Вход уже выполняется');authBusy=true;clear();storageWarning='';const e=epoch;
+  try{await forget();assertEpoch(e);const v=await request('/auth/v1/token?grant_type=password',{body:{email,password}});assertEpoch(e);session=parseSession(v);await guard(true);assertEpoch(e);remember=!!sessionStore&&options.remember===true;await persist(e);assertEpoch(e);return session.uid;}catch(err){if(e===epoch)clear();throw err;}finally{authBusy=false;}
+ }
+ async function restore(){
+  if(authBusy||session||!sessionStore||!enabled)throw Error('Восстановление недоступно');authBusy=true;clear();storageWarning='';const e=epoch;
+  try{const saved=await sessionStore.load();assertEpoch(e);if(!uuid(saved?.uid)||typeof saved.refresh!=='string'||!saved.refresh)throw Error('Нет сохранённого входа');
+   const v=await request('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:saved.refresh}});assertEpoch(e);const next=parseSession(v);if(next.uid!==saved.uid)throw Error('Аккаунт изменился');session=next;remember=true;await persist(e);await guard(true);assertEpoch(e);return session.uid;
+  }catch(err){if(e===epoch){clear();if(err.status===400||err.status===401)await sessionStore.clear().catch(()=>{});}throw err;}finally{authBusy=false;}
+ }
+ async function logout(){const token=session?.access;clear();try{await forget();}finally{if(token)await request('/auth/v1/logout?scope=local',{token}).catch(()=>{});}}
  async function read(key,{force=false}={}){if(!session)throw Error('Войдите в тестовый аккаунт');const e=epoch;return cache.read(key,()=>pool(async()=>{assertEpoch(e);await guard(force);assertEpoch(e);const token=await access();assertEpoch(e);try{const result=key==='profile'?await request('/rest/v1/kr_profiles?select=id,display_name,username,status,avatar,cover&id=eq.'+session.uid,{method:'GET',token}):readCalls[key]?await rpcRaw(...readCalls[key],token):null;if(key!=='notices'&&!Array.isArray(result))throw Error('Некорректный ответ сервера');assertEpoch(e);return result;}catch(err){if(e===epoch&&(err.status===401||err.status===403))clear();throw err;}}),{force});}
  async function images(bucket,paths){
   if(!session||!buckets.has(bucket))return {};
@@ -146,5 +160,5 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   return cache.read(cityKey(key,params),()=>pool(async()=>{assertEpoch(e);await guard();const token=await access();assertEpoch(e);try{const result=await rpcRaw(spec[0],spec[1],token);assertEpoch(e);if(spec[2]==='array'&&!Array.isArray(result)||spec[2]==='object'&&result!==null&&(!result||typeof result!=='object'||Array.isArray(result)))throw Error('Некорректный ответ сервера');return result;}catch(err){if(e===epoch&&err.status===401)clear();throw err;}}),options);
  }
  async function cityAct(key,params={}){const [name,args]=cityWrite(key,params);return mutation(async(token,e)=>{const r=await rpcRaw(name,args,token);assertEpoch(e);if(key==='write'&&!uuid(r))throw Error('Сохранение не подтверждено');return r;});}
- return {enabled,uid:()=>session?.uid||null,login,logout,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish,publicationStatus,chatQuery,peekChat,chatAct,chatSend,chatMedia,cityQuery,peekCity,cityAct};
+ return {enabled,uid:()=>session?.uid||null,login,logout,restore,forget,storageWarning:()=>storageWarning,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish,publicationStatus,chatQuery,peekChat,chatAct,chatSend,chatMedia,cityQuery,peekCity,cityAct};
 }
