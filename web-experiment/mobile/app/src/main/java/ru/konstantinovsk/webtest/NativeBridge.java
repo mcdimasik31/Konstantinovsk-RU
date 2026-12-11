@@ -20,7 +20,8 @@ import org.json.JSONObject;
 /** Origin-restricted messages, main frame only; never exposes arbitrary files or commands. */
 final class NativeBridge {
  private static final String ORIGIN="https://appassets.androidplatform.net";
- private static final int CREDENTIAL=7101,PICK=7102,NOTIFY=7103;
+ private static final int CREDENTIAL=7101,PICK=7102,NOTIFY=7103,MEDIA=7104;
+ private byte[] mediaBytes;private String mediaHandle;
  private static final int MAX_IMAGE=2*1024*1024;
  private final Activity activity;
  private final SessionVault vault;
@@ -55,7 +56,7 @@ final class NativeBridge {
   try{
    switch(p.op){
     case "info":result(p,info(),null);return;
-    case "clear":if(pending!=null&&pending.op.equals("restore")){Pending old=pending;finish(old,null,"Вход сброшен");if(biometric!=null)biometric.cancel();}vault.clear();result(p,true,null);return;
+    case "clear":clearMedia();if(pending!=null&&pending.op.equals("restore")){Pending old=pending;finish(old,null,"Вход сброшен");if(biometric!=null)biometric.cancel();}vault.clear();result(p,true,null);return;
     case "save":
      if(!secure()||value==null){fail(p,"Настройте защиту экрана Android");return;}
      // First save is explicitly enabled in the login form; refreshes replace only this vault.
@@ -71,6 +72,19 @@ final class NativeBridge {
     case "notifyTest":
      if(!permission()){fail(p,"Разрешите уведомления");return;}
      notifyTest();result(p,true,null);return;
+    case "pickVideo":case "pickAudio":
+     if(pending!=null){fail(p,"Завершите предыдущее действие");return;}
+     clearMedia();pending=p;Intent file=new Intent(Intent.ACTION_OPEN_DOCUMENT);file.addCategory(Intent.CATEGORY_OPENABLE);
+     boolean video=p.op.equals("pickVideo");file.setType(video?"video/mp4":"audio/*");
+     if(!video)file.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/mp4","audio/m4a","audio/x-m4a"});
+     activity.startActivityForResult(file,MEDIA);return;
+    case "readMedia":
+     if(value==null||mediaBytes==null||!mediaHandle.equals(value.optString("handle"))){fail(p,"Файл недоступен");return;}
+     int offset=value.getInt("offset"),count=value.getInt("count");
+     if(offset<0||count<1||count>192*1024||offset>mediaBytes.length-count){fail(p,"Неверный диапазон");return;}
+     result(p,Base64.encodeToString(mediaBytes,offset,count,Base64.NO_WRAP),null);return;
+    case "clearMedia":
+     if(value!=null&&mediaHandle!=null&&mediaHandle.equals(value.optString("handle")))clearMedia();result(p,true,null);return;
     case "pickImage":
      if(pending!=null){fail(p,"Завершите предыдущее действие");return;}
      pending=p;Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("image/*");intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});activity.startActivityForResult(intent,PICK);return;
@@ -78,6 +92,7 @@ final class NativeBridge {
    }
   }catch(Exception err){if(pending==p)finish(p,null,"Не удалось выполнить действие Android");else fail(p,"Не удалось выполнить действие Android");}
  }
+ private void clearMedia(){if(mediaBytes!=null)java.util.Arrays.fill(mediaBytes,(byte)0);mediaBytes=null;mediaHandle=null;}
  private void authenticate(Pending p){
   try{
    if(Build.VERSION.SDK_INT>=30){
@@ -105,6 +120,24 @@ final class NativeBridge {
  boolean activityResult(int code,int result,Intent data){
   Pending p=pending;if(p==null)return false;
   if(code==CREDENTIAL&&p.op.equals("restore")){if(result==Activity.RESULT_OK)restored(p);else finish(p,null,"Подтверждение отменено");return true;}
+  if(code==MEDIA&&(p.op.equals("pickVideo")||p.op.equals("pickAudio"))){
+   if(result!=Activity.RESULT_OK||data==null||data.getData()==null){finish(p,null,"Выбор отменён");return true;}
+   Uri uri=data.getData();if(!"content".equals(uri.getScheme())){finish(p,null,"Недопустимый источник");return true;}
+   final boolean video=p.op.equals("pickVideo");final int limit=(video?20:5)*1024*1024;
+   io.execute(()->{try{
+    String type=activity.getContentResolver().getType(uri);
+    if(video?!"video/mp4".equals(type):!("audio/mp4".equals(type)||"audio/m4a".equals(type)||"audio/x-m4a".equals(type)))throw new IOException();
+    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+    try(InputStream in=activity.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();byte[] buffer=new byte[32768];int len;while((len=in.read(buffer))!=-1){if(bytes.size()+len>limit)throw new IOException();bytes.write(buffer,0,len);}}
+    byte[] content=bytes.toByteArray();if(content.length<16||content[4]!='f'||content[5]!='t'||content[6]!='y'||content[7]!='p')throw new IOException();
+    // Require a decodable track of the expected kind. No filesystem path crosses the bridge.
+    android.media.MediaExtractor extractor=new android.media.MediaExtractor();boolean found=false,hasVideo=false;
+    try{extractor.setDataSource(activity,uri,null);for(int i=0;i<extractor.getTrackCount();i++){String track=extractor.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME);if(track!=null){if(track.startsWith("video/"))hasVideo=true;if(track.startsWith(video?"video/":"audio/"))found=true;}}}finally{extractor.release();}
+    if(!found||(!video&&hasVideo))throw new IOException();
+    String handle=java.util.UUID.randomUUID().toString();JSONObject out=new JSONObject().put("handle",handle).put("size",content.length).put("mime",video?"video/mp4":"audio/mp4");
+    activity.runOnUiThread(()->{if(closed||pending!=p){java.util.Arrays.fill(content,(byte)0);return;}clearMedia();mediaBytes=content;mediaHandle=handle;finish(p,out,null);});
+   }catch(Exception err){activity.runOnUiThread(()->finish(p,null,video?"Выберите MP4 до 20 МБ":"Выберите M4A до 5 МБ"));}});return true;
+  }
   if(code==PICK&&p.op.equals("pickImage")){
    if(result!=Activity.RESULT_OK||data==null||data.getData()==null){finish(p,null,"Выбор отменён");return true;}
    Uri uri=data.getData();if(!"content".equals(uri.getScheme())){finish(p,null,"Недопустимый источник");return true;}
@@ -122,5 +155,5 @@ final class NativeBridge {
   return false;
  }
  boolean permissionResult(int code){Pending p=pending;if(code!=NOTIFY||p==null||!p.op.equals("notifyPermission"))return false;try{finish(p,info(),null);}catch(Exception err){finish(p,null,"Не удалось проверить разрешение");}return true;}
- void close(){closed=true;pending=null;if(biometric!=null)biometric.cancel();io.shutdownNow();}
+ void close(){clearMedia();closed=true;pending=null;if(biometric!=null)biometric.cancel();io.shutdownNow();}
 }

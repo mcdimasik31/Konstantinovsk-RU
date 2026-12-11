@@ -4,8 +4,8 @@ import {isId,canPublishCommunity,publicationOperation} from './social.mjs';
 import {createMessenger} from './messenger-ui.mjs';
 import {createCity} from './city-ui.mjs';
 import {isCategory} from './city.mjs';
-import {native,sessionStore,imageBlob} from './native.mjs';
-import {preparePhoto,MAX_PHOTOS} from './publication-media.mjs';
+import {native,sessionStore,imageBlob,pickMedia} from './native.mjs';
+import {preparePhoto,MAX_PHOTOS,fingerprint} from './publication-media.mjs';
 const backend=createBackend(SERVER_CONFIG,{sessionStore});
 const messenger=createMessenger(backend);
 const city=createCity(backend);
@@ -37,39 +37,44 @@ function safeRefresh(e){if(host?.isConnected&&sequence===e)mount();}
 async function action(key,params,e){if(busy)return;busy=true;notice='';try{await backend.act(key,params);notice='Действие выполнено';}catch(err){notice=String(err.message||'Ошибка сервера');}finally{busy=false;safeRefresh(e);}}
 function personActions(r,e){if(!r||r.id===backend.uid())return group('row');const buttons=[];if(r.blocked){buttons.push(button('Разблокировать',()=>action('personAction',{id:r.id,operation:'unblock'},e)));return group('actions',...buttons);}buttons.push(button(r.following?'Отписаться':'Подписаться',()=>action('personAction',{id:r.id,operation:r.following?'unfollow':'follow'},e)));const s=r.friend_state;buttons.push(button(s==='friend'?'Удалить из друзей':s==='incoming'?'Принять заявку':s==='outgoing'?'Отменить заявку':'В друзья',()=>action('personAction',{id:r.id,operation:s==='friend'||s==='outgoing'?'remove_friend':s==='incoming'?'accept_friend':'request_friend'},e)));if(s==='incoming')buttons.push(button('Отклонить',()=>action('personAction',{id:r.id,operation:'remove_friend'},e)));buttons.push(button('Заблокировать',()=>{if(confirm('Заблокировать пользователя?'))void action('personAction',{id:r.id,operation:'block'},e);}));return group('actions',...buttons);}
 function composer(scope,id,e,officialAllowed=false,profileSection='post'){
- const key=scope+':'+id+(profileSection==='image'?':image':''),uid=backend.uid(),box=field('Текст публикации',3000,true),saved=drafts.get(key)||{body:'',official:false};box.value=saved.body;
+ const key=scope+':'+id+(profileSection==='post'?'':':'+profileSection),uid=backend.uid(),box=field('Текст публикации',3000,true),saved=drafts.get(key)||{body:'',official:false};box.value=saved.body;
  const official=el('input');official.type='checkbox';official.checked=officialAllowed&&saved.official;const label=el('label','row','От имени сообщества');label.append(official);
  const update=()=>drafts.set(key,{body:box.value,official:official.checked});box.addEventListener('input',update);official.addEventListener('change',update);
  const status=el('p','muted','');status.setAttribute('role','status');
  const gallery=group('draft-gallery'),photos=()=>photoDraft?.key===key?photoDraft.assets:[];
  const current=()=>sequence===e&&backend.uid()===uid&&c.isConnected;
- const requestKey=op=>op.scope+':'+(op.scope==='community'?op.payload.community:uid)+(op.payload.section==='image'?':image':'');
+ const requestKey=op=>op.scope+':'+(op.scope==='community'?op.payload.community:uid)+(op.payload.section&&op.payload.section!=='post'?':'+op.payload.section:'');
  const pick=button('Добавить фото',async()=>{
   if(busy||request||!current())return;if(photoDraft&&photoDraft.key!==key){status.textContent='Завершите или очистите предыдущий черновик с фотографиями.';return;}
-  if(photos().length>=MAX_PHOTOS)return;
+  if(photos().length>=MAX_PHOTOS||photos().some(a=>a.blob.type==='video/mp4'))return;
   busy=true;pick.disabled=true;submit.disabled=true;
   try{const source=imageBlob(await native.call('pickImage'));const a=await preparePhoto(source);if(!current())return;
    if(!photoDraft)photoDraft={key,assets:[]};photoDraft.assets.push({...a,preview:URL.createObjectURL(a.blob)});status.textContent='';draw();
   }catch(err){if(current())status.textContent=String(err.message||'Не удалось выбрать фото');}
   finally{busy=false;if(current())draw();}
  });
+ const pickVideo=button('Добавить видео',async()=>{
+  if(busy||request||!current()||photos().length)return;if(photoDraft&&photoDraft.key!==key){status.textContent='Завершите предыдущий черновик с медиа.';return;}
+  busy=true;draw();try{const blob=await pickMedia('video'),hash=await fingerprint(blob);if(!current())return;photoDraft={key,assets:[{blob,hash,preview:URL.createObjectURL(blob)}]};status.textContent='Видео выбрано';}
+  catch(err){if(current())status.textContent=err.message;}finally{busy=false;if(current())draw();}
+ });
  function draw(){
   gallery.replaceChildren();
-  for(const [i,a] of photos().entries()){const img=el('img');img.src=a.preview;img.alt='Фото '+(i+1);const remove=button('Убрать',()=>{if(busy||request)return;const removed=photoDraft.assets.splice(i,1)[0];URL.revokeObjectURL(removed.preview);if(!photoDraft.assets.length)photoDraft=null;draw();});remove.disabled=!!request||busy;gallery.append(group('draft-photo',img,remove));}
-  pick.disabled=!!request||busy||photos().length>=MAX_PHOTOS;
+  for(const [i,a] of photos().entries()){const video=a.blob.type==='video/mp4',img=el(video?'video':'img');img.src=a.preview;if(video){img.controls=true;img.preload='metadata';}else img.alt='Фото '+(i+1);const remove=button('Убрать',()=>{if(busy||request)return;const removed=photoDraft.assets.splice(i,1)[0];URL.revokeObjectURL(removed.preview);if(!photoDraft.assets.length)photoDraft=null;draw();});remove.disabled=!!request||busy;gallery.append(group('draft-photo',img,remove));}
+  pick.disabled=!!request||busy||photos().length>=MAX_PHOTOS||photos().some(a=>a.blob.type==='video/mp4');pickVideo.disabled=!!request||busy||photos().length>0;
   submit.disabled=busy||!!request&&requestKey(request)!==key;
  }
  function success(op){if(backend.uid()!==uid||request!==op)return;request=null;const originalKey=requestKey(op);drafts.delete(originalKey);if(photoDraft?.key===originalKey)clearPhotos();notice='Публикация подтверждена сервером';if(sequence===e)page=0;safeRefresh(e);}
  const submit=button('Опубликовать',async()=>{
   if(busy||!current())return;const assets=photos();
-  try{request=publicationOperation(request,scope,{id,body:box.value,official:official.checked,section:profileSection,kind:assets.length?'image':'none',count:assets.length,fingerprints:assets.map(a=>a.hash)});}catch(err){status.textContent=err.message;return;}
+  try{request=publicationOperation(request,scope,{id,body:box.value,official:official.checked,section:profileSection,kind:assets.length?(assets[0].blob.type==='video/mp4'?'video':'image'):'none',count:assets.length,fingerprints:assets.map(a=>a.hash)});}catch(err){status.textContent=err.message;return;}
   const op=request;busy=true;box.disabled=true;official.disabled=true;draw();status.textContent='Отправляем…';
-  try{await backend.publish(op,assets.map(a=>a.blob),(n,total)=>{if(current())status.textContent='Загрузка фото '+n+' из '+total;});success(op);}
+  try{await backend.publish(op,assets.map(a=>a.blob),(n,total)=>{if(current())status.textContent='Загрузка файла '+n+' из '+total;});success(op);}
   catch(err){if(backend.uid()!==uid||request!==op)return;if(err.phase==='begin'&&['23514','42501','P0001','22P02'].includes(err.code)){request=null;status.textContent='Сервер отклонил публикацию. Проверьте текст и права доступа.';}else{status.textContent=String(err.message||'Ошибка отправки')+' · Повторите исходную запись или проверьте состояние.';if(current()&&!c.querySelector('.retry-status'))c.append(statusButton());}}
   finally{busy=false;if(current()){box.disabled=!!request;official.disabled=!!request;draw();}}
  },'primary');
- const statusButton=()=>button('Проверить отправку',async()=>{if(busy||!request)return;busy=true;const original=request;try{const result=await backend.publicationStatus(original);if(request!==original||backend.uid()!==uid)return;if(result?.published)success(original);else if(result){status.textContent='Осталось загрузить фото: '+result.missing.length+'. Повторите отправку исходной записи.';}else status.textContent='Сервер пока не подтверждает отправку. Повторите исходную запись с тем же номером операции.';}catch(err){if(current())status.textContent=String(err.message||'Не удалось проверить отправку');}finally{busy=false;if(current())draw();}},'retry-status');
- const c=card(el('h3','',profileSection==='image'?'Добавить фотографии':'Новая публикация'),box,...(officialAllowed?[label]:[]),...(native.available?[gallery,pick,message('До 5 фотографий. Сжатие и удаление метаданных выполняются на устройстве.')]:[]),submit,status);
+ const statusButton=()=>button('Проверить отправку',async()=>{if(busy||!request)return;busy=true;const original=request;try{const result=await backend.publicationStatus(original);if(request!==original||backend.uid()!==uid)return;if(result?.published)success(original);else if(result){status.textContent='Осталось загрузить файлов: '+result.missing.length+'. Повторите отправку исходной записи.';}else status.textContent='Сервер пока не подтверждает отправку. Повторите исходную запись с тем же номером операции.';}catch(err){if(current())status.textContent=String(err.message||'Не удалось проверить отправку');}finally{busy=false;if(current())draw();}},'retry-status');
+ const c=card(el('h3','',profileSection==='image'?'Добавить фотографии':profileSection==='video'?'Добавить видео':'Новая публикация'),box,...(officialAllowed?[label]:[]),...(native.available?[gallery,...(profileSection!=='video'?[pick]:[]),...(profileSection!=='image'?[pickVideo]:[]),message('До 5 фото или одно MP4 до 20 МБ. Фото сжимаются на устройстве.')]:[]),submit,status);
  if(request){c.append(message('Есть неподтверждённая отправка. Повторите её в исходном разделе или проверьте состояние.'),statusButton());if(requestKey(request)===key){box.value=request.payload.body;official.checked=request.payload.official===true;}box.disabled=true;official.disabled=true;}
  draw();return c;
 }
@@ -93,7 +98,7 @@ function showProfile(container,e,force){
   if(!r){container.replaceChildren(card(message('Профиль недоступен')));return;}
   const images=[],cover=el('div','cover');if(r.cover)images.push({bucket:'kr-profile-media',path:avatarPath(id,'cover'),node:cover});const profile=group('card profile-card',cover,group('row profile-line',avatar(r,images),group('stack',el('h2','',r.display_name),message('@'+r.username))),...(r.status?[el('p','',r.status)]:[]),...(r.bio?[el('p','body',r.bio)]:[]),...(!own?[personActions(r,e)]:[]));container.replaceChildren(...(!own?[button('← К жителям',()=>openTab('people'))]:[]),profile);
   if(r.full_profile!==true&&!own){container.append(card(message('Профиль закрыт')));fillImages(images,e);return;}
-  const posts=group('stack');container.append(choose([['all','Публикации'],['image','Фото'],['video','Видео']],filter,k=>{filter=k;page=0;mount();}),...(own&&(filter==='all'||filter==='image'&&native.available)?[composer('profile',id,e,false,filter==='image'?'image':'post')]:[]),posts);fillImages(images,e);
+  const posts=group('stack');container.append(choose([['all','Публикации'],['image','Фото'],['video','Видео']],filter,k=>{filter=k;page=0;mount();}),...(own&&(filter==='all'||['image','video'].includes(filter)&&native.available)?[composer('profile',id,e,false,filter==='all'?'post':filter)]:[]),posts);fillImages(images,e);
   void load(posts,'profilePosts',{id,section:filter,offset:page},e,data=>{const imgs=[];posts.replaceChildren();for(const p of data)posts.append(card(el('p','body',p.body||''),photos(p,imgs,'kr-post-media'),message(p.published_at?new Date(p.published_at).toLocaleString('ru-RU'):'')));if(!data.length)posts.append(card(message('Нет записей в этом разделе')));posts.append(pageBar(data.length,20));fillImages(imgs,e);},force);
  },force);
 }
@@ -116,7 +121,7 @@ function showCommunity(container,e,force){
 }
 function mount(force=false){messenger.stop();city.stop();
  if(!host?.isConnected)return;const e=++sequence,owner=backend.uid();if(owner!==activeOwner){resetSocial();activeOwner=owner;}
- host.replaceChildren();host.append(card(el('h2','','RELEASE PREPARATION · 0.9.0'),message('Отдельный тестовый сервер. Реальные действия выполняются только на нём.')));
+ host.replaceChildren();host.append(card(el('h2','','MEDIA PRO · 0.9.1'),message('Отдельный тестовый сервер. Реальные действия выполняются только на нём.')));
  if(!backend.enabled){host.append(card(message('Тестовый Supabase не настроен. Добавьте WEB_LAB_SUPABASE_URL и WEB_LAB_SUPABASE_PUBLISHABLE_KEY.')));return;}
  if(!owner){
   const email=field('Email тестового аккаунта',254);email.type='email';email.autocomplete='username';const password=field('Пароль',300);password.type='password';password.autocomplete='current-password';

@@ -32,8 +32,8 @@ export function canPublishCommunity(c,policy,restrictions,uid,official=false){
 }
 export function publicationPayload(scope,p={}){
  const body=str(p.body,3001),kind=p.kind??'none',count=p.count??0;
- if(body.length>3000||!['none','image'].includes(kind)||!Number.isInteger(count)||(kind==='none'&&(count!==0||!body))||(kind==='image'&&(count<1||count>5)))throw Error('Введите текст до 3000 символов или выберите от 1 до 5 фотографий');
- if(scope==='profile'){const section=p.section??'post';if(!['post','image'].includes(section)||section==='image'&&kind!=='image')throw Error('Неверный раздел');return {body,kind,count,section};}
+ if(body.length>3000||!['none','image','video'].includes(kind)||!Number.isInteger(count)||(kind==='none'&&(count!==0||!body))||(kind==='image'&&(count<1||count>5))||(kind==='video'&&count!==1))throw Error('Введите текст до 3000 символов или выберите фотографии либо видео');
+ if(scope==='profile'){const section=p.section??'post';if(!['post','image','video'].includes(section)||section!=='post'&&section!==kind)throw Error('Неверный раздел');return {body,kind,count,section};}
  if(scope==='community')return {body,kind,count,community:id(p.id),official:p.official===true};
  throw Error('Публикация в этот раздел недоступна');
 }

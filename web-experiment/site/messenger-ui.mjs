@@ -1,4 +1,7 @@
 import {isId} from './social.mjs';
+import {native,imageBlob,pickMedia} from './native.mjs';
+import {preparePhoto} from './publication-media.mjs';
+import {chatAttachment} from './chat-attachment.mjs';
 import {pollDelay,messageContentKey,metrics} from './performance.mjs';
 import {sendOperation,normalizeMessages,olderPage,latestPage,seq,mediaPath,pollAllowed} from './messenger.mjs';
 const el=(tag,cls='',value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n;};
@@ -8,9 +11,9 @@ const card=(...children)=>group('card',...children);
 const msg=s=>el('p','muted',s);
 export function createMessenger(backend){
  let dispose=()=>{},owner=null,selected=null,archived=false;
- const drafts=new Map(),pending=new Map();
+ const drafts=new Map(),pending=new Map(),attachments=new Map();
  function stop(){dispose();dispose=()=>{};}
- function reset(){stop();owner=null;selected=null;archived=false;drafts.clear();pending.clear();}
+ function reset(){stop();owner=null;selected=null;archived=false;drafts.clear();pending.clear();attachments.clear();}
  function show(host,{onExpired=()=>{},force=false}={}){
   stop();const uid=backend.uid();if(uid!==owner){reset();owner=uid;}
   let alive=true,timer=null,loading=false,sending=false,urls=new Set(),lastRead=null,lastTyping=0,failures=0,urgent=false;const nodes=new Map();
@@ -43,7 +46,7 @@ export function createMessenger(backend){
   input.placeholder='Сообщение';input.setAttribute('aria-label','Сообщение');input.maxLength=4000;input.value=drafts.get(chat.id)||'';
   const cancel=button('Отмена',()=>{editing=null;reply=null;replyLabel.textContent='';input.value=drafts.get(chat.id)||'';cancel.hidden=true;send.textContent='Отправить';});cancel.hidden=true;
   const send=button('Отправить',async()=>{
-   if(sending||!current())return;const body=input.value;let op;
+   if(sending||!current())return;if(attachments.has(chat.id))return setStatus('Отправьте или уберите вложение');const body=input.value;let op;
    if(!editing){try{op=sendOperation(pending.get(chat.id),{chat:chat.id,body,reply:reply?.id??null,uid});pending.set(chat.id,op);}catch(err){setStatus(err.message);return;}}
    sending=true;send.disabled=true;input.disabled=true;const wasEditing=editing;setStatus('Отправляем…');
    try{if(wasEditing)await backend.chatAct('edit',{id:wasEditing.id,body});else await backend.chatSend(op);
@@ -52,10 +55,26 @@ export function createMessenger(backend){
    }catch(err){if(!wasEditing&&['22023','23514','42501','P0001','22P02'].includes(err.code))pending.delete(chat.id);fail(err);if(current()&&pending.has(chat.id))setStatus('Отправка не подтверждена. Повторите исходное сообщение с тем же текстом.');
    }finally{sending=false;send.disabled=false;input.disabled=false;}
   },'primary');
+  const attachmentPanel=group('stack'),attachmentStatus=msg('');
+  function drawAttachment(){
+   attachmentPanel.replaceChildren();const a=attachments.get(chat.id);
+   if(a){
+    attachmentPanel.append(msg(({image:'Фото',video:'Видео',voice:'Аудиозапись'}[a.kind])+' · '+Math.ceil(a.blob.size/1024)+' КБ'),attachmentStatus);
+    const submitMedia=button(a.op?'Повторить отправку':'Отправить вложение',async()=>{
+     if(sending||!current()||pending.has(chat.id)||editing)return;sending=true;submitMedia.disabled=true;input.disabled=true;
+     try{if(!a.op)a.op=await chatAttachment({uid,chat:chat.id,reply:reply?.id??null,body:input.value,kind:a.kind,blob:a.blob});if(!current())return;await backend.chatSendMedia(a.op,t=>{if(current())attachmentStatus.textContent=t;});if(backend.uid()===uid&&attachments.get(chat.id)===a){attachments.delete(chat.id);drafts.delete(chat.id);}if(current()){input.value='';reply=null;replyLabel.textContent='';cancel.hidden=true;setStatus('Вложение отправлено');drawAttachment();await tick(true);}}
+     catch(err){if(current()){attachmentStatus.textContent=a.op?.uncertain&&!a.op.mid?'Подтверждение черновика потеряно. Проверьте чат. Автоповтор отключён.':String(err.message||'Ошибка отправки')+' · Повторите это вложение.';}}finally{sending=false;if(current()){input.disabled=false;drawAttachment();}}
+    },'primary');submitMedia.disabled=!!(a.op?.uncertain&&!a.op.mid);
+    attachmentPanel.append(submitMedia,button('Убрать вложение',()=>{if(sending)return;if(a.op&&!confirm('Отказаться от повторной отправки? Незавершённый черновик может остаться на сервере. Уже отправленное сообщение не удаляется.'))return;attachments.delete(chat.id);attachmentStatus.textContent='';drawAttachment();}));
+    return;
+   }
+   if(!native.available)return;
+   for(const [kind,title] of [['image','Фото'],['video','Видео'],['voice','Аудио M4A']])attachmentPanel.append(button(title,async()=>{if(sending||pending.has(chat.id)||editing||!current())return;sending=true;try{const blob=kind==='image'?(await preparePhoto(imageBlob(await native.call('pickImage')))).blob:await pickMedia(kind);if(current()){attachments.set(chat.id,{kind,blob,op:null});attachmentStatus.textContent='';drawAttachment();}}catch(err){fail(err);}finally{sending=false;}}));
+  }
   const saved=pending.get(chat.id);if(saved){input.value=saved.payload.content;reply=saved.payload.reply?{id:saved.payload.reply,body:'Исходный ответ'}:null;if(reply){replyLabel.textContent='Ответ на сообщение';cancel.hidden=false;}setStatus('Есть неподтверждённое сообщение. Повторите отправку.');}
   input.addEventListener('input',()=>{if(editing)return;drafts.set(chat.id,input.value);const now=Date.now();if(input.value.trim()&&now-lastTyping>=4000&&canPoll()){lastTyping=now;void backend.chatAct('typing',{id:chat.id}).catch(()=>{});}});
   const older=button('Загрузить предыдущие',async()=>{if(historyBusy||!threadRows.length||!current())return;historyBusy=true;older.disabled=true;const first=seq(threadRows[0].seq);try{const rows=await backend.chatQuery('messages',{id:chat.id,before:first},{force:true});if(current()){historyLoaded=true;hasMore=rows.length===40;const before=thread.scrollHeight;threadRows=olderPage(threadRows,rows);renderThread(false);thread.scrollTop+=thread.scrollHeight-before;}}catch(err){fail(err);}finally{historyBusy=false;older.disabled=false;}});
-  host.replaceChildren(card(group('row spread',button('← Чаты',back),el('h2','',chat.title)),prefs,status),pins,older,thread,typing,group('card',replyLabel,cancel,group('chat-compose',input,send)));
+  host.replaceChildren(card(group('row spread',button('← Чаты',back),el('h2','',chat.title)),prefs,status),pins,older,thread,typing,group('card',replyLabel,cancel,attachmentPanel,group('chat-compose',input,send)));drawAttachment();
   function attachMedia(row,bubble){
    if(row.kind==='text')return;const labels={image:'Фото',video:'Видео',voice:'Голосовое сообщение',document:'PDF-документ'};
    if(!mediaPath(row)){bubble.append(msg(labels[row.kind]||'Вложение'));return;}

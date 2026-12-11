@@ -76,12 +76,12 @@ jobs:
           python3 - "$apk" <<'PY'
           import sys,zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
-              for p in ['index.html','style.css','app.mjs','model.mjs','ui.mjs','backend.mjs','cache.mjs','server-ui.mjs','server-config.mjs','social.mjs','messenger.mjs','messenger-ui.mjs','city.mjs','city-ui.mjs','native.mjs','native-ui.mjs','performance.mjs','publication-media.mjs']:
+              for p in ['index.html','style.css','app.mjs','model.mjs','ui.mjs','backend.mjs','cache.mjs','server-ui.mjs','server-config.mjs','social.mjs','messenger.mjs','messenger-ui.mjs','city.mjs','city-ui.mjs','native.mjs','native-ui.mjs','performance.mjs','publication-media.mjs','chat-attachment.mjs']:
                   assert 'assets/'+p in z.namelist(),p
               assert z.testzip() is None
           PY
           mkdir -p web-lab-output
-          cp "$apk" web-lab-output/Konstantinovsk-Web-Lab-0.9.0.apk
+          cp "$apk" web-lab-output/Konstantinovsk-Web-Lab-0.9.1.apk
           cd web-lab-output && sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:

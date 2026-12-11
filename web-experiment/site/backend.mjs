@@ -1,6 +1,7 @@
 import {createCache,createPool} from './cache.mjs';
 import {createImageCache,metrics} from './performance.mjs';
 import {verifyAssets,validateStatus} from './publication-media.mjs';
+import {chatUploadPath,verifyChatAttachment} from './chat-attachment.mjs';
 import {socialRead,socialWrite,publicationPayload,validPublication} from './social.mjs';
 import {chatRead,chatWrite,sendArgs,mediaPath} from './messenger.mjs';
 import {cityRead,cityWrite} from './city.mjs';
@@ -22,10 +23,10 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
  async function request(path,{method='POST',body,token,blob=false,mediaKind='image',upload=false}={}){
   if(!enabled)throw Error('Тестовый сервер не настроен');
   const target=new URL(path,config.url);if(target.origin!==config.url)throw Error('Недопустимый адрес');
-  const c=new AbortController();controllers.add(c);const timer=setTimeout(()=>c.abort(),12000),started=metrics.now();let success=false;
+  const c=new AbortController();controllers.add(c);const timer=setTimeout(()=>c.abort(),upload?90000:12000),started=metrics.now();let success=false;
   try{
    const headers=blob?{}:{apikey:config.key,Accept:'application/json'};
-   if(token)headers.Authorization='Bearer '+token;if(upload){headers['Content-Type']='image/jpeg';headers['x-upsert']='false';headers['cache-control']='max-age=0';}else if(body!==undefined)headers['Content-Type']='application/json';
+   if(token)headers.Authorization='Bearer '+token;if(upload){headers['Content-Type']=body.type;headers['x-upsert']='false';headers['cache-control']='max-age=0';}else if(body!==undefined)headers['Content-Type']='application/json';
    const r=await fetcher(target.href,{method,headers,body:upload?body:body===undefined?undefined:JSON.stringify(body),signal:c.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!r.ok){const e=Error(r.status===401?'Сеанс истёк':r.status===403?'Доступ ограничен':r.status===429?'Слишком много запросов':'Сервер ответил HTTP '+r.status);e.status=r.status;if(!blob){try{const detail=await r.json();if(typeof detail?.code==='string'&&/^[A-Z0-9]{5,8}$/.test(detail.code))e.code=detail.code;}catch{}}throw e;}
    if(blob){const limit=(mediaKind==='image'?5:20)*1024*1024;const types=mediaKind==='image'?/^image\/(jpeg|png|webp)$/:mediaKind==='video'?/^video\/mp4$/:/^audio\/(mp4|m4a|x-m4a|aac)$/;const n=Number(r.headers.get('content-length'));if(n>limit)throw Error('Файл слишком большой');const b=await r.blob();if(!types.test(b.type)||b.size>limit)throw Error('Недопустимый файл');success=true;return b;}
@@ -40,7 +41,7 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
  async function forget(){remember=false;if(sessionStore)await sessionStore.clear();}
  async function access(){if(!session)throw Error('Войдите в тестовый аккаунт');if(session.until>now()+30000)return session.access;if(refreshTask)return refreshTask;const e=epoch,old=session;let task;task=request('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:old.refresh}}).then(async v=>{assertEpoch(e);const next=parseSession(v);if(next.uid!==old.uid)throw Error('Аккаунт изменился');session=next;guardAt=0;await persist(e);assertEpoch(e);return next.access;}).catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(refreshTask===task)refreshTask=null;});refreshTask=task;return task;}
  async function rpcRaw(name,args,token){return request('/rest/v1/rpc/'+name,{body:args,token});}
- async function guard(force=false){if(!session)throw Error('Войдите в тестовый аккаунт');if(!force&&guardAt&&now()-guardAt<15000&&session.until>now()+30000)return;if(guardTask)return guardTask;const e=epoch;let task;task=(async()=>{const token=await access();assertEpoch(e);const mfa=await rpcRaw('kr_mfa_required',{},token);if(mfa!==false)throw Error('Для этого аккаунта требуется MFA. Web Lab пока не поддерживает второй фактор.');const ok=await rpcRaw('kr_session_touch',{platform_value:'android',version_value:'0.9.0'},token);assertEpoch(e);if(ok!==true)throw Error('Сеанс не подтверждён сервером');guardAt=now();})().catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(guardTask===task)guardTask=null;});guardTask=task;return task;}
+ async function guard(force=false){if(!session)throw Error('Войдите в тестовый аккаунт');if(!force&&guardAt&&now()-guardAt<15000&&session.until>now()+30000)return;if(guardTask)return guardTask;const e=epoch;let task;task=(async()=>{const token=await access();assertEpoch(e);const mfa=await rpcRaw('kr_mfa_required',{},token);if(mfa!==false)throw Error('Для этого аккаунта требуется MFA. Web Lab пока не поддерживает второй фактор.');const ok=await rpcRaw('kr_session_touch',{platform_value:'android',version_value:'0.9.1'},token);assertEpoch(e);if(ok!==true)throw Error('Сеанс не подтверждён сервером');guardAt=now();})().catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(guardTask===task)guardTask=null;});guardTask=task;return task;}
  async function login(email,password,options={}){
   if(authBusy)throw Error('Вход уже выполняется');authBusy=true;clear();storageWarning='';const e=epoch;
   try{await forget();assertEpoch(e);const v=await request('/auth/v1/token?grant_type=password',{body:{email,password}});assertEpoch(e);session=parseSession(v);await guard(true);assertEpoch(e);remember=!!sessionStore&&options.remember===true;await persist(e);assertEpoch(e);return session.uid;}catch(err){if(e===epoch)clear();throw err;}finally{authBusy=false;}
@@ -164,6 +165,27 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   return mutation(token=>rpcRaw(name,args,token));
  }
  async function chatSend(op){const args=sendArgs(op,session?.uid);return mutation(async(token,e)=>{const mid=await rpcRaw('kr_chat_send_once',args,token);assertEpoch(e);if(!uuid(mid))throw Error('Сервер не подтвердил сообщение');return mid;});}
+ async function chatSendMedia(op,progress=()=>{}){
+  const uid=session?.uid,e0=epoch;await verifyChatAttachment(op,uid);assertEpoch(e0);
+  if(op.uncertain&&!op.mid)throw Error('Номер черновика не получен. Автоматический повтор недоступен.');
+  return mutation(async(token,e)=>{
+   if(!op.mid){
+    op.uncertain=true;progress('Подготовка сообщения…');
+    try{const mid=await rpcRaw('kr_chat_send',{cid:op.chat,content:op.body,media_kind:op.kind,reply:op.reply},token);assertEpoch(e);if(!uuid(mid))throw Error('Сервер не подтвердил черновик');op.mid=mid;op.uncertain=false;}
+    catch(err){if(err.status>=400&&err.status<500&&['42501','P0001','22023','22P02','23514'].includes(err.code))op.uncertain=false;throw err;}
+   }
+   const path=chatUploadPath(op);
+   if(!op.uploaded){
+    progress('Загрузка вложения…');const uploadToken=await access();assertEpoch(e);
+    try{await request('/storage/v1/object/kr-chat-media/'+path,{body:op.blob,token:uploadToken,upload:true});assertEpoch(e);op.uploaded=true;}
+    catch(err){assertEpoch(e);const confirmToken=await access();assertEpoch(e);
+     // A lost upload response may still mean the object exists. Publish checks it server-side.
+     try{await rpcRaw('kr_chat_publish',{mid:op.mid},confirmToken);assertEpoch(e);op.uploaded=true;return op.mid;}catch{assertEpoch(e);throw err;}
+    }
+   }
+   progress('Подтверждение отправки…');const finishToken=await access();assertEpoch(e);await rpcRaw('kr_chat_publish',{mid:op.mid},finishToken);assertEpoch(e);return op.mid;
+  });
+ }
  async function chatMedia(row){
   const path=mediaPath(row);if(!path||!session)throw Error('Файл недоступен');
   const e=epoch;return bytePool(async()=>{assertEpoch(e);await guard();const token=await access();assertEpoch(e);
@@ -181,5 +203,5 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   return cache.read(cityKey(key,params),()=>pool(async()=>{assertEpoch(e);await guard();const token=await access();assertEpoch(e);try{const result=await rpcRaw(spec[0],spec[1],token);assertEpoch(e);if(spec[2]==='array'&&!Array.isArray(result)||spec[2]==='object'&&result!==null&&(!result||typeof result!=='object'||Array.isArray(result)))throw Error('Некорректный ответ сервера');return result;}catch(err){if(e===epoch&&err.status===401)clear();throw err;}}),options);
  }
  async function cityAct(key,params={}){const [name,args]=cityWrite(key,params);return mutation(async(token,e)=>{const r=await rpcRaw(name,args,token);assertEpoch(e);if(key==='write'&&!uuid(r))throw Error('Сохранение не подтверждено');return r;});}
- return {enabled,uid:()=>session?.uid||null,login,logout,restore,forget,storageWarning:()=>storageWarning,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish,publicationStatus,chatQuery,peekChat,chatAct,chatSend,chatMedia,cityQuery,peekCity,cityAct,diagnostics:()=>({cache:cache.stats(),images:media.stats(),network:pool.stats(),downloads:bytePool.stats(),timings:metrics.snapshot()})};
+ return {enabled,uid:()=>session?.uid||null,login,logout,restore,forget,storageWarning:()=>storageWarning,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish,publicationStatus,chatQuery,peekChat,chatAct,chatSend,chatSendMedia,chatMedia,cityQuery,peekCity,cityAct,diagnostics:()=>({cache:cache.stats(),images:media.stats(),network:pool.stats(),downloads:bytePool.stats(),timings:metrics.snapshot()})};
 }
