@@ -2,8 +2,11 @@ import {SERVER_CONFIG} from './server-config.mjs';
 import {createBackend,avatarPath,safeAssetPath} from './backend.mjs';
 import {isId,canPublishCommunity,publicationOperation} from './social.mjs';
 import {createMessenger} from './messenger-ui.mjs';
+import {createCity} from './city-ui.mjs';
+import {isCategory} from './city.mjs';
 const backend=createBackend(SERVER_CONFIG);
 const messenger=createMessenger(backend);
+const city=createCity(backend);
 export const serverConfigured=()=>backend.enabled;
 let selected='feed',sequence=0,host=null,lastError='',busy=false,activeOwner=null;
 let section='friends',filter='all',page=0,search='',person=null,community=null,notice='',request=null;
@@ -17,7 +20,7 @@ const message=s=>el('p','muted',s);
 const field=(label,max,area=false)=>{const n=el(area?'textarea':'input');n.placeholder=label;n.setAttribute('aria-label',label);n.maxLength=max;return n;};
 const chip=(label,on,fn)=>{const b=button(label,fn);b.setAttribute('aria-pressed',String(on));return b;};
 const choose=(values,current,fn)=>group('chips',...values.map(([k,label])=>chip(label,k===current,()=>fn(k))));
-function resetSocial(){messenger.reset();person=null;community=null;page=0;search='';filter='all';section='friends';drafts.clear();request=null;notice='';}
+function resetSocial(){messenger.reset();city.reset();person=null;community=null;page=0;search='';filter='all';section='friends';drafts.clear();request=null;notice='';}
 function openTab(key){selected=key;person=null;community=null;page=0;search='';filter='all';notice='';mount();}
 function imageNode(name,cls='avatar'){return el('div',cls,String(name||'К').slice(0,1));}
 function imageInto(node,url){if(!url||!node.isConnected)return;const img=el('img','server-avatar');img.alt='';img.decoding='async';img.src=url;node.replaceChildren(img);}
@@ -82,9 +85,9 @@ function showCommunity(container,e,force){
   void load(posts,'communityPosts',{id,section:filter,offset:page},e,rows=>{const imgs=[];posts.replaceChildren();for(const p of rows){const a=avatar(p,imgs,p.as_community?'kr-community-media':'kr-profile-media',p.as_community?id:p.author_id||null);posts.append(card(group('row',a,el('h3','',p.author_name||'Автор')),el('p','body',p.body||''),photos(p,imgs,'kr-community-post-media'),message(String(p.likes||0)+' реакций · '+String(p.views||0)+' просмотров')));}if(!rows.length)posts.append(card(message('Нет публикаций')));posts.append(pageBar(rows.length,20));fillImages(imgs,e);},force);
  },force);
 }
-function mount(force=false){messenger.stop();
+function mount(force=false){messenger.stop();city.stop();
  if(!host?.isConnected)return;const e=++sequence,owner=backend.uid();if(owner!==activeOwner){resetSocial();activeOwner=owner;}
- host.replaceChildren();host.append(card(el('h2','','MESSENGER PRO · 0.5.0'),message('Отдельный тестовый сервер. Реальные действия выполняются только на нём.')));
+ host.replaceChildren();host.append(card(el('h2','','CITY PRO · 0.6.0'),message('Отдельный тестовый сервер. Реальные действия выполняются только на нём.')));
  if(!backend.enabled){host.append(card(message('Тестовый Supabase не настроен. Добавьте WEB_LAB_SUPABASE_URL и WEB_LAB_SUPABASE_PUBLISHABLE_KEY.')));return;}
  if(!owner){
   const email=field('Email тестового аккаунта',254);email.type='email';email.autocomplete='username';const password=field('Пароль',300);password.type='password';password.autocomplete='current-password';
@@ -96,8 +99,9 @@ function mount(force=false){messenger.stop();
  else if(selected==='people')showPeople(container,e,force);
  else if(selected==='communities')community?showCommunity(container,e,force):showCatalog(container,e,force);
  else if(selected==='chats')messenger.show(container,{force,onExpired:()=>mount()});
+ else if(isCategory(selected))city.show(container,selected,{force,onExpired:()=>mount()});
  else void load(container,'base',{key:selected},e,data=>listBase(container,selected,data,e),force);
 }
 export function serverPage(initial){if(initial==='search'){initial='people';section='search';person=null;page=0;}if(initial&&initial!==selected){selected=initial;person=null;community=null;page=0;filter='all';search='';}host=group('stack');queueMicrotask(()=>mount());return host;}
-export function suspendServerView(){messenger.stop();sequence++;host=null;}
-export async function checkServerOnResume(){if(!backend.uid())return;try{await backend.guard(true);if(host?.isConnected&&!busy&&selected!=='chats')mount(true);}catch(err){lastError=String(err.message||'Сеанс завершён');if(host?.isConnected)mount();}}
+export function suspendServerView(){messenger.stop();city.stop();sequence++;host=null;}
+export async function checkServerOnResume(){if(!backend.uid())return;try{await backend.guard(true);if(host?.isConnected&&!busy&&selected!=='chats'&&!isCategory(selected))mount(true);}catch(err){lastError=String(err.message||'Сеанс завершён');if(host?.isConnected)mount();}}
