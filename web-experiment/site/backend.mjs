@@ -1,5 +1,6 @@
 import {createCache,createPool} from './cache.mjs';
 import {createImageCache,metrics} from './performance.mjs';
+import {verifyAssets,validateStatus} from './publication-media.mjs';
 import {socialRead,socialWrite,publicationPayload,validPublication} from './social.mjs';
 import {chatRead,chatWrite,sendArgs,mediaPath} from './messenger.mjs';
 import {cityRead,cityWrite} from './city.mjs';
@@ -18,14 +19,14 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
  let remember=false,storageWarning='',session=null,epoch=0,refreshTask=null,guardTask=null,guardAt=0,authBusy=false;const controllers=new Set();
  const assertEpoch=e=>{if(e!==epoch)throw Error('Сеанс изменился');};
  function clear(){epoch++;remember=false;session=null;guardAt=0;guardTask=null;refreshTask=null;cache.clear();for(const c of controllers)c.abort();controllers.clear();media.clear();mediaPending.clear();}
- async function request(path,{method='POST',body,token,blob=false,mediaKind='image'}={}){
+ async function request(path,{method='POST',body,token,blob=false,mediaKind='image',upload=false}={}){
   if(!enabled)throw Error('Тестовый сервер не настроен');
   const target=new URL(path,config.url);if(target.origin!==config.url)throw Error('Недопустимый адрес');
   const c=new AbortController();controllers.add(c);const timer=setTimeout(()=>c.abort(),12000),started=metrics.now();let success=false;
   try{
    const headers=blob?{}:{apikey:config.key,Accept:'application/json'};
-   if(token)headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';
-   const r=await fetcher(target.href,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:c.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   if(token)headers.Authorization='Bearer '+token;if(upload){headers['Content-Type']='image/jpeg';headers['x-upsert']='false';headers['cache-control']='max-age=0';}else if(body!==undefined)headers['Content-Type']='application/json';
+   const r=await fetcher(target.href,{method,headers,body:upload?body:body===undefined?undefined:JSON.stringify(body),signal:c.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!r.ok){const e=Error(r.status===401?'Сеанс истёк':r.status===403?'Доступ ограничен':r.status===429?'Слишком много запросов':'Сервер ответил HTTP '+r.status);e.status=r.status;if(!blob){try{const detail=await r.json();if(typeof detail?.code==='string'&&/^[A-Z0-9]{5,8}$/.test(detail.code))e.code=detail.code;}catch{}}throw e;}
    if(blob){const limit=(mediaKind==='image'?5:20)*1024*1024;const types=mediaKind==='image'?/^image\/(jpeg|png|webp)$/:mediaKind==='video'?/^video\/mp4$/:/^audio\/(mp4|m4a|x-m4a|aac)$/;const n=Number(r.headers.get('content-length'));if(n>limit)throw Error('Файл слишком большой');const b=await r.blob();if(!types.test(b.type)||b.size>limit)throw Error('Недопустимый файл');success=true;return b;}
    if(r.status===204){success=true;return null;}const data=await r.json();success=true;return data;
@@ -39,7 +40,7 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
  async function forget(){remember=false;if(sessionStore)await sessionStore.clear();}
  async function access(){if(!session)throw Error('Войдите в тестовый аккаунт');if(session.until>now()+30000)return session.access;if(refreshTask)return refreshTask;const e=epoch,old=session;let task;task=request('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:old.refresh}}).then(async v=>{assertEpoch(e);const next=parseSession(v);if(next.uid!==old.uid)throw Error('Аккаунт изменился');session=next;guardAt=0;await persist(e);assertEpoch(e);return next.access;}).catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(refreshTask===task)refreshTask=null;});refreshTask=task;return task;}
  async function rpcRaw(name,args,token){return request('/rest/v1/rpc/'+name,{body:args,token});}
- async function guard(force=false){if(!session)throw Error('Войдите в тестовый аккаунт');if(!force&&guardAt&&now()-guardAt<15000&&session.until>now()+30000)return;if(guardTask)return guardTask;const e=epoch;let task;task=(async()=>{const token=await access();assertEpoch(e);const mfa=await rpcRaw('kr_mfa_required',{},token);if(mfa!==false)throw Error('Для этого аккаунта требуется MFA. Web Lab пока не поддерживает второй фактор.');const ok=await rpcRaw('kr_session_touch',{platform_value:'android',version_value:'0.8.0'},token);assertEpoch(e);if(ok!==true)throw Error('Сеанс не подтверждён сервером');guardAt=now();})().catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(guardTask===task)guardTask=null;});guardTask=task;return task;}
+ async function guard(force=false){if(!session)throw Error('Войдите в тестовый аккаунт');if(!force&&guardAt&&now()-guardAt<15000&&session.until>now()+30000)return;if(guardTask)return guardTask;const e=epoch;let task;task=(async()=>{const token=await access();assertEpoch(e);const mfa=await rpcRaw('kr_mfa_required',{},token);if(mfa!==false)throw Error('Для этого аккаунта требуется MFA. Web Lab пока не поддерживает второй фактор.');const ok=await rpcRaw('kr_session_touch',{platform_value:'android',version_value:'0.9.0'},token);assertEpoch(e);if(ok!==true)throw Error('Сеанс не подтверждён сервером');guardAt=now();})().catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(guardTask===task)guardTask=null;});guardTask=task;return task;}
  async function login(email,password,options={}){
   if(authBusy)throw Error('Вход уже выполняется');authBusy=true;clear();storageWarning='';const e=epoch;
   try{await forget();assertEpoch(e);const v=await request('/auth/v1/token?grant_type=password',{body:{email,password}});assertEpoch(e);session=parseSession(v);await guard(true);assertEpoch(e);remember=!!sessionStore&&options.remember===true;await persist(e);assertEpoch(e);return session.uid;}catch(err){if(e===epoch)clear();throw err;}finally{authBusy=false;}
@@ -101,14 +102,25 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   writeTask=task;return task;
  }
  async function act(key,params={}){const [name,args]=socialWrite(key,params);return mutation(token=>rpcRaw(name,args,token));}
- async function publish(op){
-  if(!op||!uuid(op.id))throw Error('Некорректная операция');
-  const payload=publicationPayload(op.scope,{body:op.payload?.body,id:op.payload?.community,official:op.payload?.official});
+ async function publish(op,assets=[],progress=()=>{}){
+  if(!op||!uuid(op.id)||!session)throw Error('Некорректная операция');
+  const e0=epoch,uid=session.uid,payload=await verifyAssets(op,assets);assertEpoch(e0);
   return mutation(async(token,e)=>{
-   let r=await rpcRaw('kr_publication_begin',{request_value:op.id,scope_value:op.scope,payload_value:payload},token);assertEpoch(e);
-   if(!r?.published){r=await rpcRaw('kr_publication_finish',{request_value:op.id},token);assertEpoch(e);}
+   let r;try{r=await rpcRaw('kr_publication_begin',{request_value:op.id,scope_value:op.scope,payload_value:payload},token);}catch(err){err.phase='begin';throw err;}
+   assertEpoch(e);r=validateStatus(r,op,uid);const postId=r.id;
+   if(r.published)return postId;
+   const keys=[...r.keys],bucket=r.bucket;
+   for(let i=0;i<keys.length;i++){
+    const key=keys[i];if(!r.missing.includes(key))continue;
+    assertEpoch(e);progress(i+1,keys.length);
+    const freshToken=await access();assertEpoch(e);
+    try{await request('/storage/v1/object/'+bucket+'/'+key,{body:assets[i],token:freshToken,upload:true});}
+    catch(err){assertEpoch(e);r=validateStatus(await rpcRaw('kr_publication_status',{request_value:op.id},await access()),op,uid,postId);assertEpoch(e);if(r.published)return postId;if(r.missing.includes(key))throw err;}
+    assertEpoch(e);
+   }
+   r=validateStatus(await rpcRaw('kr_publication_finish',{request_value:op.id},await access()),op,uid,postId);assertEpoch(e);
    if(!validPublication(r))throw Error('Публикация не подтверждена сервером');
-   return r.id;
+   return postId;
   });
  }
  function prefetch(){
@@ -133,8 +145,8 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   if(!session||!op||!uuid(op.id))throw Error('Недопустимая операция');
   const e=epoch;await guard(true);const token=await access();assertEpoch(e);
   const r=await rpcRaw('kr_publication_status',{request_value:op.id},token);assertEpoch(e);
-  if(r!==null&&!validPublication(r))throw Error('Состояние публикации не подтверждено');
-  if(r!==null)cache.clear();
+  if(r!==null)validateStatus(r,op,session.uid);
+  if(r?.published)cache.clear();
   return r;
  }
  async function chatQuery(key,params={},options={}){

@@ -58,3 +58,5 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom));gap:12px}
 /* Avoid layout/paint work for distant cards on supported WebViews. */
 @supports(content-visibility:auto){main .stack>.card:not(:focus-within){content-visibility:auto;contain-intrinsic-size:auto 200px}}
 .native-preview,.card{overflow-wrap:anywhere}.card>p.muted{white-space:pre-line}
+
+.draft-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.draft-gallery:empty{display:none}.draft-photo{display:grid;gap:5px}.draft-photo img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:var(--soft)}.draft-photo button{font-size:12px;min-height:36px}button:disabled{opacity:.55;cursor:default}

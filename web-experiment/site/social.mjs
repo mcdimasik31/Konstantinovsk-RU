@@ -31,15 +31,16 @@ export function canPublishCommunity(c,policy,restrictions,uid,official=false){
  return ['owner','admin','moderator'].includes(c.my_role)||(c.kind==='group'&&policy.staff_only===false&&!official);
 }
 export function publicationPayload(scope,p={}){
- const body=str(p.body,3001);if(!body||body.length>3000)throw Error('Введите текст до 3000 символов');
- if(scope==='profile')return {body,kind:'none',count:0,section:'post'};
- if(scope==='community')return {body,kind:'none',count:0,community:id(p.id),official:p.official===true};
+ const body=str(p.body,3001),kind=p.kind??'none',count=p.count??0;
+ if(body.length>3000||!['none','image'].includes(kind)||!Number.isInteger(count)||(kind==='none'&&(count!==0||!body))||(kind==='image'&&(count<1||count>5)))throw Error('Введите текст до 3000 символов или выберите от 1 до 5 фотографий');
+ if(scope==='profile'){const section=p.section??'post';if(!['post','image'].includes(section)||section==='image'&&kind!=='image')throw Error('Неверный раздел');return {body,kind,count,section};}
+ if(scope==='community')return {body,kind,count,community:id(p.id),official:p.official===true};
  throw Error('Публикация в этот раздел недоступна');
 }
 export function publicationOperation(previous,scope,p,makeId=()=>crypto.randomUUID()){
- const payload=publicationPayload(scope,p),signature=JSON.stringify([scope,payload]);
+ const payload=publicationPayload(scope,p),fingerprints=p.fingerprints??[];if(!Array.isArray(fingerprints)||fingerprints.length!==payload.count||fingerprints.some(x=>typeof x!=='string'||!/^[a-f0-9]{64}$/.test(x)))throw Error('Фотографии не подготовлены');const signature=JSON.stringify([scope,payload,fingerprints]);
  if(previous?.signature===signature&&isId(previous.id))return previous;
  if(previous)throw Error('Есть неподтверждённая отправка. Повторите исходную публикацию.');
- return {id:id(makeId()),signature,scope,payload};
+ return {id:id(makeId()),signature,scope,payload,fingerprints:[...fingerprints]};
 }
 export function validPublication(result){return !!result&&isId(result.id)&&result.published===true&&Array.isArray(result.keys)&&result.keys.length===0&&Array.isArray(result.missing)&&result.missing.length===0;}
