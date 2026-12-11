@@ -27,7 +27,7 @@ export function createCity(backend){
    const old=backend.peekCity(key,p);if(old?.fresh&&current())render(old.data);else target.replaceChildren(msg('Загружаем…'));
    try{const data=await backend.cityQuery(key,p,{force:refresh});if(current()&&target.isConnected&&(!old?.fresh||old.data!==data))render(data);}catch(err){if(current()&&target.isConnected)target.replaceChildren(msg(String(err.message||'Ошибка загрузки')),button('Повторить',()=>void load(target,key,p,render,true)));if(!backend.uid())fail(err);}
   }
-  function images(items){const list=items.filter(x=>x.path);for(let i=0;i<list.length;i+=8){const batch=list.slice(i,i+8);void backend.images('kr-city-media',batch.map(x=>x.path)).then(urls=>{if(!current())return;for(const x of batch){if(!x.node.isConnected||!urls[x.path])continue;const img=el('img','city-image');img.alt='Фото записи';img.loading='lazy';img.decoding='async';img.src=urls[x.path];x.node.replaceChildren(img);}}).catch(()=>{});}}
+  function images(items){const list=items.filter(x=>x.path);for(let i=0;i<list.length;i+=8){const batch=list.slice(i,i+8);void backend.images('kr-city-media',batch.map(x=>x.path),{priority:i===0?2:0,onImage:(path,url)=>{if(!current())return;for(const x of batch){if(!x.node.isConnected||x.path!==path)continue;const img=el('img','city-image');img.alt='Фото записи';img.loading='lazy';img.decoding='async';img.src=url;x.node.replaceChildren(img);}}}).catch(()=>{});}}
   function form(row=null){
    if(!current())return;const key=category+':'+(row?.id||'new'),previous=drafts.get(key)||{};
    const init={sub:row?.subtype||Object.keys(conf.types)[0],title:row?.title||'',description:row?.description||'',price:row?.price??'',address:row?.address||'',date:row?.event_date||'',contact:row?.contact||'',...previous};

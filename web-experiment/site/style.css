@@ -54,3 +54,7 @@ main{padding-bottom:calc(120px + env(safe-area-inset-bottom));gap:12px}
 .city-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.city-gallery:empty{display:none}.city-gallery>.city-photo:only-child{grid-column:1/-1}.city-photo{aspect-ratio:16/10;background:var(--soft);border-radius:16px;display:grid;place-items:center;overflow:hidden;color:var(--muted)}.city-image{width:100%;height:100%;object-fit:contain}.city-preview{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}.city-price{font-size:20px;font-weight:800}.card details{display:grid;gap:8px}.card details textarea{margin:8px 0}.card details summary{cursor:pointer}
 
 .native-preview:empty{display:none}.native-preview{display:grid;place-items:center;max-height:240px;overflow:hidden;border-radius:16px;background:var(--soft)}.native-preview img{max-width:100%;max-height:240px;object-fit:contain}
+
+/* Avoid layout/paint work for distant cards on supported WebViews. */
+@supports(content-visibility:auto){main .stack>.card:not(:focus-within){content-visibility:auto;contain-intrinsic-size:auto 200px}}
+.native-preview,.card{overflow-wrap:anywhere}.card>p.muted{white-space:pre-line}
