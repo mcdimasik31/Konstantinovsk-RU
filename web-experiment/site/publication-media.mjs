@@ -41,3 +41,5 @@ export async function verifyAssets(op,assets){
  if(reconstructed.signature!==op.signature)throw Error('Исходные фотографии или текст изменились');
  return reconstructed.payload;
 }
+
+export function postVideoPath(row){if(!isId(row?.id)||row.media!=='video')return null;const p=row.media_key||(Array.isArray(row.media_keys)?row.media_keys[0]:null);if(typeof p!=='string')return null;const parts=p.split('/');return parts.length===3&&isId(parts[0])&&parts[1]===row.id&&parts[2]==='video.mp4'?p:null;}

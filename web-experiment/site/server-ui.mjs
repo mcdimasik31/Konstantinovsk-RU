@@ -5,14 +5,14 @@ import {createMessenger} from './messenger-ui.mjs';
 import {createCity} from './city-ui.mjs';
 import {isCategory} from './city.mjs';
 import {native,sessionStore,imageBlob,pickMedia} from './native.mjs';
-import {preparePhoto,MAX_PHOTOS,fingerprint} from './publication-media.mjs';
+import {preparePhoto,MAX_PHOTOS,fingerprint,postVideoPath} from './publication-media.mjs';
 const backend=createBackend(SERVER_CONFIG,{sessionStore});
 const messenger=createMessenger(backend);
 const city=createCity(backend);
 export const serverConfigured=()=>backend.enabled;
 let selected='feed',sequence=0,host=null,lastError='',busy=false,activeOwner=null;
 let section='friends',filter='all',page=0,search='',person=null,community=null,notice='',request=null;
-const drafts=new Map();let photoDraft=null;
+const drafts=new Map();let photoDraft=null,playingVideo=null,videoBusy=false,videoSequence=0;
 function clearPhotos(){if(photoDraft){for(const a of photoDraft.assets)URL.revokeObjectURL(a.preview);photoDraft=null;}}
 const tabs=[['feed','Новости'],['profile','Профиль'],['people','Друзья'],['chats','Чаты'],['communities','Сообщества'],['notices','Уведомления']];
 const el=(tag,cls='',text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;};
@@ -23,13 +23,21 @@ const message=s=>el('p','muted',s);
 const field=(label,max,area=false)=>{const n=el(area?'textarea':'input');n.placeholder=label;n.setAttribute('aria-label',label);n.maxLength=max;return n;};
 const chip=(label,on,fn)=>{const b=button(label,fn);b.setAttribute('aria-pressed',String(on));return b;};
 const choose=(values,current,fn)=>group('chips',...values.map(([k,label])=>chip(label,k===current,()=>fn(k))));
-function resetSocial(){messenger.reset();city.reset();person=null;community=null;page=0;search='';filter='all';section='friends';drafts.clear();clearPhotos();request=null;notice='';}
+function clearPostVideo(){videoSequence++;if(playingVideo){playingVideo.node.pause();playingVideo.node.removeAttribute('src');playingVideo.node.load();URL.revokeObjectURL(playingVideo.url);if(playingVideo.frame.isConnected)playingVideo.frame.replaceChildren(playingVideo.button);playingVideo=null;}}
+function resetSocial(){clearPostVideo();messenger.reset();city.reset();person=null;community=null;page=0;search='';filter='all';section='friends';drafts.clear();clearPhotos();request=null;notice='';}
 function openTab(key){selected=key;person=null;community=null;page=0;search='';filter='all';notice='';mount();}
 function imageNode(name,cls='avatar'){return el('div',cls,String(name||'К').slice(0,1));}
 function imageInto(node,url){if(!url||!node.isConnected)return;const img=el('img','server-avatar');img.alt='';img.decoding='async';img.src=url;node.replaceChildren(img);}
 function fillImages(list,e){for(const bucket of new Set(list.map(x=>x.bucket))){const rows=list.filter(x=>x.bucket===bucket&&x.path);for(let i=0;i<rows.length;i+=8){const batch=rows.slice(i,i+8);void backend.images(bucket,batch.map(x=>x.path),{priority:i===0?2:0,onImage:(path,url)=>{if(sequence!==e||!backend.uid())return;for(const x of batch)if(x.path===path)imageInto(x.node,url);}}).catch(()=>{});}}}
 function avatar(r,images,bucket='kr-profile-media',id=r.id){const node=imageNode(r.display_name||r.author_name||r.name||r.title);if(r.avatar!==false&&isId(id))images.push({bucket,path:avatarPath(id),node});return node;}
-function photos(row,images,bucket){const keys=row.photo_keys||row.media_keys||(row.media_key?[row.media_key]:[]);if(row.media==='video')return message('Видео · воспроизведение будет перенесено отдельно.');if(row.media!=='image'||!Array.isArray(keys))return group('stack');const g=group('server-gallery');for(const path of keys.filter(safeAssetPath).slice(0,5)){const frame=el('div','server-media','Фото');g.append(frame);images.push({bucket,path,node:frame});}return g;}
+function photos(row,images,bucket){const keys=row.photo_keys||row.media_keys||(row.media_key?[row.media_key]:[]);if(row.media==='video'){
+ const frame=group('server-media'),e=sequence,uid=backend.uid();
+ const play=button('Открыть видео',async()=>{if(videoBusy||!frame.isConnected||!postVideoPath(row))return;videoBusy=true;play.disabled=true;play.textContent='Загрузка…';clearPostVideo();const v=videoSequence;
+ try{const blob=await backend.postVideo(row,bucket);if(sequence!==e||videoSequence!==v||backend.uid()!==uid||!frame.isConnected)return;const url=URL.createObjectURL(blob),node=el('video','server-avatar');node.controls=true;node.preload='metadata';node.src=url;playingVideo={url,node,frame,button:play};frame.replaceChildren(node);}
+ catch(err){if(frame.isConnected&&sequence===e)play.textContent=String(err.message||'Ошибка загрузки')+' · Повторить';}
+ finally{videoBusy=false;play.disabled=false;if(play.textContent==='Загрузка…')play.textContent='Открыть видео';}});
+ if(!postVideoPath(row))return message('Видео недоступно');frame.append(play);return frame;
+ }if(row.media!=='image'||!Array.isArray(keys))return group('stack');const g=group('server-gallery');for(const path of keys.filter(safeAssetPath).slice(0,5)){const frame=el('div','server-media','Фото');g.append(frame);images.push({bucket,path,node:frame});}return g;}
 function pageBar(count,size){return group('row spread',button('← Назад',()=>{page=Math.max(0,page-size);mount();}),message('Страница '+(Math.floor(page/size)+1)),...(count>=size&&page+size<=2000?[button('Далее →',()=>{page+=size;mount();})]:[]));}
 function openPerson(id){if(!isId(id))return;selected='people';person=id;community=null;page=0;filter='all';notice='';mount();}
 function openCommunity(id){if(!isId(id))return;selected='communities';community=id;person=null;page=0;filter='all';notice='';mount();}
@@ -119,7 +127,7 @@ function showCommunity(container,e,force){
   void load(posts,'communityPosts',{id,section:filter,offset:page},e,rows=>{const imgs=[];posts.replaceChildren();for(const p of rows){const a=avatar(p,imgs,p.as_community?'kr-community-media':'kr-profile-media',p.as_community?id:p.author_id||null);posts.append(card(group('row',a,el('h3','',p.author_name||'Автор')),el('p','body',p.body||''),photos(p,imgs,'kr-community-post-media'),message(String(p.likes||0)+' реакций · '+String(p.views||0)+' просмотров')));}if(!rows.length)posts.append(card(message('Нет публикаций')));posts.append(pageBar(rows.length,20));fillImages(imgs,e);},force);
  },force);
 }
-function mount(force=false){messenger.stop();city.stop();
+function mount(force=false){clearPostVideo();messenger.stop();city.stop();
  if(!host?.isConnected)return;const e=++sequence,owner=backend.uid();if(owner!==activeOwner){resetSocial();activeOwner=owner;}
  host.replaceChildren();host.append(card(el('h2','','MEDIA PRO · 0.9.1'),message('Отдельный тестовый сервер. Реальные действия выполняются только на нём.')));
  if(!backend.enabled){host.append(card(message('Тестовый Supabase не настроен. Добавьте WEB_LAB_SUPABASE_URL и WEB_LAB_SUPABASE_PUBLISHABLE_KEY.')));return;}
@@ -139,7 +147,7 @@ function mount(force=false){messenger.stop();city.stop();
  else void load(container,'base',{key:selected},e,data=>listBase(container,selected,data,e),force);
 }
 export function serverPage(initial){if(initial==='search'){initial='people';section='search';person=null;page=0;}if(initial&&initial!==selected){selected=initial;person=null;community=null;page=0;filter='all';search='';}host=group('stack');queueMicrotask(()=>mount());return host;}
-export function suspendServerView(){messenger.stop();city.stop();sequence++;host=null;}
+export function suspendServerView(){clearPostVideo();messenger.stop();city.stop();sequence++;host=null;}
 export async function checkServerOnResume(){if(!backend.uid())return;try{await backend.guard(true);if(host?.isConnected&&!busy&&selected!=='chats'&&!isCategory(selected))mount(true);}catch(err){lastError=String(err.message||'Сеанс завершён');if(host?.isConnected)mount();}}
 
 export const serverDiagnostics=()=>backend.diagnostics();

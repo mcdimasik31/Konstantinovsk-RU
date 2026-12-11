@@ -1,6 +1,6 @@
 import {createCache,createPool} from './cache.mjs';
 import {createImageCache,metrics} from './performance.mjs';
-import {verifyAssets,validateStatus} from './publication-media.mjs';
+import {verifyAssets,validateStatus,postVideoPath} from './publication-media.mjs';
 import {chatUploadPath,verifyChatAttachment} from './chat-attachment.mjs';
 import {socialRead,socialWrite,publicationPayload,validPublication} from './social.mjs';
 import {chatRead,chatWrite,sendArgs,mediaPath} from './messenger.mjs';
@@ -186,6 +186,17 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
    progress('Подтверждение отправки…');const finishToken=await access();assertEpoch(e);await rpcRaw('kr_chat_publish',{mid:op.mid},finishToken);assertEpoch(e);return op.mid;
   });
  }
+ async function postVideo(row,bucket){
+  const path=postVideoPath(row);
+  if(!session||!path||!['kr-post-media','kr-community-post-media'].includes(bucket))throw Error('Видео недоступно');
+  const e=epoch;return bytePool(async()=>{assertEpoch(e);await guard();const token=await access();assertEpoch(e);
+   const rows=await request('/storage/v1/object/sign/'+bucket,{body:{paths:[path],expiresIn:60},token});assertEpoch(e);
+   const r=Array.isArray(rows)?rows.find(x=>x.path===path):null;
+   const u=signedAssetUrl(config.url,r?.signedURL||r?.signedUrl);
+   if(!u||new URL(u).pathname!=='/storage/v1/object/sign/'+bucket+'/'+path)throw Error('Видео недоступно');
+   const blob=await request(u,{method:'GET',blob:true,mediaKind:'video'});assertEpoch(e);return blob;
+  },{priority:2});
+ }
  async function chatMedia(row){
   const path=mediaPath(row);if(!path||!session)throw Error('Файл недоступен');
   const e=epoch;return bytePool(async()=>{assertEpoch(e);await guard();const token=await access();assertEpoch(e);
@@ -203,5 +214,5 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   return cache.read(cityKey(key,params),()=>pool(async()=>{assertEpoch(e);await guard();const token=await access();assertEpoch(e);try{const result=await rpcRaw(spec[0],spec[1],token);assertEpoch(e);if(spec[2]==='array'&&!Array.isArray(result)||spec[2]==='object'&&result!==null&&(!result||typeof result!=='object'||Array.isArray(result)))throw Error('Некорректный ответ сервера');return result;}catch(err){if(e===epoch&&err.status===401)clear();throw err;}}),options);
  }
  async function cityAct(key,params={}){const [name,args]=cityWrite(key,params);return mutation(async(token,e)=>{const r=await rpcRaw(name,args,token);assertEpoch(e);if(key==='write'&&!uuid(r))throw Error('Сохранение не подтверждено');return r;});}
- return {enabled,uid:()=>session?.uid||null,login,logout,restore,forget,storageWarning:()=>storageWarning,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish,publicationStatus,chatQuery,peekChat,chatAct,chatSend,chatSendMedia,chatMedia,cityQuery,peekCity,cityAct,diagnostics:()=>({cache:cache.stats(),images:media.stats(),network:pool.stats(),downloads:bytePool.stats(),timings:metrics.snapshot()})};
+ return {enabled,uid:()=>session?.uid||null,login,logout,restore,forget,storageWarning:()=>storageWarning,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish,publicationStatus,chatQuery,peekChat,chatAct,chatSend,chatSendMedia,chatMedia,postVideo,cityQuery,peekCity,cityAct,diagnostics:()=>({cache:cache.stats(),images:media.stats(),network:pool.stats(),downloads:bytePool.stats(),timings:metrics.snapshot()})};
 }
