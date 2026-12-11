@@ -129,7 +129,7 @@ function showCommunity(container,e,force){
 }
 function mount(force=false){clearPostVideo();messenger.stop();city.stop();
  if(!host?.isConnected)return;const e=++sequence,owner=backend.uid();if(owner!==activeOwner){resetSocial();activeOwner=owner;}
- host.replaceChildren();host.append(card(el('h2','','MEDIA PRO · 0.9.1'),message('Отдельный тестовый сервер. Реальные действия выполняются только на нём.')));
+ host.replaceChildren();host.append(card(el('h2','','REALTIME PRO · 0.9.2'),message('Отдельный тестовый сервер. Реальные действия выполняются только на нём.')));
  if(!backend.enabled){host.append(card(message('Тестовый Supabase не настроен. Добавьте WEB_LAB_SUPABASE_URL и WEB_LAB_SUPABASE_PUBLISHABLE_KEY.')));return;}
  if(!owner){
   const email=field('Email тестового аккаунта',254);email.type='email';email.autocomplete='username';const password=field('Пароль',300);password.type='password';password.autocomplete='current-password';

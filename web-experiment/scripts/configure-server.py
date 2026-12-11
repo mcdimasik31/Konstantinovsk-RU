@@ -13,7 +13,7 @@ if url or key:
     html=root/'site/index.html'
     text=html.read_text(encoding='utf-8')
     assert "connect-src 'none'" in text
-    html.write_text(text.replace("connect-src 'none'","connect-src "+url),encoding='utf-8')
+    html.write_text(text.replace("connect-src 'none'","connect-src "+url+" "+url.replace("https://","wss://")),encoding='utf-8')
 (root/'site/server-config.mjs').write_text('export const SERVER_CONFIG=Object.freeze('+json.dumps({'url':url,'key':key})+');\n',encoding='utf-8')
 # Gradle reads the allowlisted host; no token or secret is passed to native code.
 (root/'mobile/web-lab-host.txt').write_text(url.removeprefix('https://'),encoding='utf-8')

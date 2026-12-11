@@ -22,6 +22,7 @@ final class NativeBridge {
  private static final String ORIGIN="https://appassets.androidplatform.net";
  private static final int CREDENTIAL=7101,PICK=7102,NOTIFY=7103,MEDIA=7104;
  private byte[] mediaBytes;private String mediaHandle;
+ private static final int MIC=7105;private android.media.MediaRecorder recorder;private File voiceFile;private AlertDialog voiceDialog;private final Handler voiceTimer=new Handler(Looper.getMainLooper());private Runnable voiceLimit;private long voiceStarted;
  private static final int MAX_IMAGE=2*1024*1024;
  private final Activity activity;
  private final SessionVault vault;
@@ -56,7 +57,7 @@ final class NativeBridge {
   try{
    switch(p.op){
     case "info":result(p,info(),null);return;
-    case "clear":clearMedia();if(pending!=null&&pending.op.equals("restore")){Pending old=pending;finish(old,null,"Вход сброшен");if(biometric!=null)biometric.cancel();}vault.clear();result(p,true,null);return;
+    case "clear":cancelVoice();clearMedia();if(pending!=null&&pending.op.equals("restore")){Pending old=pending;finish(old,null,"Вход сброшен");if(biometric!=null)biometric.cancel();}vault.clear();result(p,true,null);return;
     case "save":
      if(!secure()||value==null){fail(p,"Настройте защиту экрана Android");return;}
      // First save is explicitly enabled in the login form; refreshes replace only this vault.
@@ -72,6 +73,11 @@ final class NativeBridge {
     case "notifyTest":
      if(!permission()){fail(p,"Разрешите уведомления");return;}
      notifyTest();result(p,true,null);return;
+    case "recordVoice":
+     if(pending!=null){fail(p,"Завершите предыдущее действие");return;}
+     pending=p;clearMedia();
+     if(activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC);
+     else voiceConfirm(p);return;
     case "pickVideo":case "pickAudio":
      if(pending!=null){fail(p,"Завершите предыдущее действие");return;}
      clearMedia();pending=p;Intent file=new Intent(Intent.ACTION_OPEN_DOCUMENT);file.addCategory(Intent.CATEGORY_OPENABLE);
@@ -92,6 +98,37 @@ final class NativeBridge {
    }
   }catch(Exception err){if(pending==p)finish(p,null,"Не удалось выполнить действие Android");else fail(p,"Не удалось выполнить действие Android");}
  }
+ private void voiceConfirm(Pending p){
+  if(closed||pending!=p)return;
+  voiceDialog=new AlertDialog.Builder(activity).setTitle("Голосовое сообщение").setMessage("Запись с микрофона до 60 секунд. Файл останется черновиком, пока вы не отправите его.").setPositiveButton("Начать запись",(d,w)->{voiceDialog=null;startVoice(p);}).setNegativeButton("Отмена",(d,w)->{voiceDialog=null;finish(p,null,"Запись отменена");}).setOnCancelListener(d->{voiceDialog=null;finish(p,null,"Запись отменена");}).create();voiceDialog.show();
+ }
+ private void startVoice(Pending p){
+  if(closed||pending!=p)return;
+  try{
+   voiceFile=File.createTempFile("voice-",".m4a",activity.getCacheDir());
+   recorder=Build.VERSION.SDK_INT>=31?new android.media.MediaRecorder(activity):new android.media.MediaRecorder();
+   recorder.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);recorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);recorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);recorder.setAudioChannels(1);recorder.setAudioSamplingRate(44100);recorder.setAudioEncodingBitRate(64000);recorder.setOutputFile(voiceFile.getAbsolutePath());recorder.prepare();recorder.start();voiceStarted=android.os.SystemClock.elapsedRealtime();
+   voiceDialog=new AlertDialog.Builder(activity).setTitle("Идёт запись").setMessage("Микрофон включён. Максимум 60 секунд.").setPositiveButton("Готово",(d,w)->{voiceDialog=null;finishVoice(p,true);}).setNegativeButton("Отменить",(d,w)->{voiceDialog=null;finishVoice(p,false);}).setOnCancelListener(d->{voiceDialog=null;finishVoice(p,false);}).create();voiceDialog.show();
+   voiceLimit=()->finishVoice(p,true);voiceTimer.postDelayed(voiceLimit,60000);
+  }catch(Exception err){finishVoice(p,false);}
+ }
+ private void finishVoice(Pending p,boolean keep){
+  if(pending!=p)return;
+  if(voiceLimit!=null)voiceTimer.removeCallbacks(voiceLimit);voiceLimit=null;
+  AlertDialog dialog=voiceDialog;voiceDialog=null;if(dialog!=null)dialog.dismiss();
+  android.media.MediaRecorder r=recorder;recorder=null;boolean ok=keep&&r!=null&&android.os.SystemClock.elapsedRealtime()-voiceStarted>=500;
+  if(r!=null){try{r.stop();}catch(Exception err){ok=false;}finally{try{r.release();}catch(Exception ignored){}}}
+  File file=voiceFile;voiceFile=null;
+  try{
+   if(!ok||file==null||file.length()<16||file.length()>5*1024*1024){finish(p,null,"Запись отменена или слишком короткая");return;}
+   ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+   try(InputStream in=new FileInputStream(file)){byte[] buffer=new byte[32768];int len;while((len=in.read(buffer))!=-1){if(bytes.size()+len>5*1024*1024)throw new IOException();bytes.write(buffer,0,len);}}
+   byte[] content=bytes.toByteArray();if(content.length<16||content[4]!='f'||content[5]!='t'||content[6]!='y'||content[7]!='p')throw new IOException();
+   clearMedia();mediaBytes=content;mediaHandle=java.util.UUID.randomUUID().toString();finish(p,new JSONObject().put("handle",mediaHandle).put("size",content.length).put("mime","audio/mp4"),null);
+  }catch(Exception err){clearMedia();finish(p,null,"Не удалось подготовить запись");}finally{if(file!=null)file.delete();}
+ }
+ void cancelVoice(){Pending p=pending;if(p!=null&&p.op.equals("recordVoice"))finishVoice(p,false);}
+ void background(){if(recorder!=null||voiceDialog!=null)cancelVoice();}
  private void clearMedia(){if(mediaBytes!=null)java.util.Arrays.fill(mediaBytes,(byte)0);mediaBytes=null;mediaHandle=null;}
  private void authenticate(Pending p){
   try{
@@ -154,6 +191,6 @@ final class NativeBridge {
   }
   return false;
  }
- boolean permissionResult(int code){Pending p=pending;if(code!=NOTIFY||p==null||!p.op.equals("notifyPermission"))return false;try{finish(p,info(),null);}catch(Exception err){finish(p,null,"Не удалось проверить разрешение");}return true;}
- void close(){clearMedia();closed=true;pending=null;if(biometric!=null)biometric.cancel();io.shutdownNow();}
+ boolean permissionResult(int code){Pending p=pending;if(code==MIC&&p!=null&&p.op.equals("recordVoice")){if(activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)voiceConfirm(p);else finish(p,null,"Доступ к микрофону не разрешён");return true;}if(code!=NOTIFY||p==null||!p.op.equals("notifyPermission"))return false;try{finish(p,info(),null);}catch(Exception err){finish(p,null,"Не удалось проверить разрешение");}return true;}
+ void close(){cancelVoice();clearMedia();closed=true;pending=null;if(biometric!=null)biometric.cancel();io.shutdownNow();}
 }

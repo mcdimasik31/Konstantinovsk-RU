@@ -1,4 +1,5 @@
 import {createCache,createPool} from './cache.mjs';
+import {createRealtime} from './realtime.mjs';
 import {createImageCache,metrics} from './performance.mjs';
 import {verifyAssets,validateStatus,postVideoPath} from './publication-media.mjs';
 import {chatUploadPath,verifyChatAttachment} from './chat-attachment.mjs';
@@ -17,9 +18,9 @@ export function signedAssetUrl(origin,raw){
 }
 export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(),makeBlob=URL.createObjectURL.bind(URL),dropBlob=URL.revokeObjectURL.bind(URL),sessionStore=null}={}){
  const enabled=validConfig(config),cache=createCache({now,max:48}),pool=createPool(3),mediaPool=createPool(2),bytePool=createPool(2),media=createImageCache({now,dispose:dropBlob}),mediaPending=new Map();
- let remember=false,storageWarning='',session=null,epoch=0,refreshTask=null,guardTask=null,guardAt=0,authBusy=false;const controllers=new Set();
+ let remember=false,storageWarning='',session=null,epoch=0,refreshTask=null,guardTask=null,guardAt=0,authBusy=false;const controllers=new Set(),realtimeStops=new Set();
  const assertEpoch=e=>{if(e!==epoch)throw Error('Сеанс изменился');};
- function clear(){epoch++;remember=false;session=null;guardAt=0;guardTask=null;refreshTask=null;cache.clear();for(const c of controllers)c.abort();controllers.clear();media.clear();mediaPending.clear();}
+ function clear(){for(const stop of [...realtimeStops])stop();epoch++;remember=false;session=null;guardAt=0;guardTask=null;refreshTask=null;cache.clear();for(const c of controllers)c.abort();controllers.clear();media.clear();mediaPending.clear();}
  async function request(path,{method='POST',body,token,blob=false,mediaKind='image',upload=false}={}){
   if(!enabled)throw Error('Тестовый сервер не настроен');
   const target=new URL(path,config.url);if(target.origin!==config.url)throw Error('Недопустимый адрес');
@@ -41,7 +42,7 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
  async function forget(){remember=false;if(sessionStore)await sessionStore.clear();}
  async function access(){if(!session)throw Error('Войдите в тестовый аккаунт');if(session.until>now()+30000)return session.access;if(refreshTask)return refreshTask;const e=epoch,old=session;let task;task=request('/auth/v1/token?grant_type=refresh_token',{body:{refresh_token:old.refresh}}).then(async v=>{assertEpoch(e);const next=parseSession(v);if(next.uid!==old.uid)throw Error('Аккаунт изменился');session=next;guardAt=0;await persist(e);assertEpoch(e);return next.access;}).catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(refreshTask===task)refreshTask=null;});refreshTask=task;return task;}
  async function rpcRaw(name,args,token){return request('/rest/v1/rpc/'+name,{body:args,token});}
- async function guard(force=false){if(!session)throw Error('Войдите в тестовый аккаунт');if(!force&&guardAt&&now()-guardAt<15000&&session.until>now()+30000)return;if(guardTask)return guardTask;const e=epoch;let task;task=(async()=>{const token=await access();assertEpoch(e);const mfa=await rpcRaw('kr_mfa_required',{},token);if(mfa!==false)throw Error('Для этого аккаунта требуется MFA. Web Lab пока не поддерживает второй фактор.');const ok=await rpcRaw('kr_session_touch',{platform_value:'android',version_value:'0.9.1'},token);assertEpoch(e);if(ok!==true)throw Error('Сеанс не подтверждён сервером');guardAt=now();})().catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(guardTask===task)guardTask=null;});guardTask=task;return task;}
+ async function guard(force=false){if(!session)throw Error('Войдите в тестовый аккаунт');if(!force&&guardAt&&now()-guardAt<15000&&session.until>now()+30000)return;if(guardTask)return guardTask;const e=epoch;let task;task=(async()=>{const token=await access();assertEpoch(e);const mfa=await rpcRaw('kr_mfa_required',{},token);if(mfa!==false)throw Error('Для этого аккаунта требуется MFA. Web Lab пока не поддерживает второй фактор.');const ok=await rpcRaw('kr_session_touch',{platform_value:'android',version_value:'0.9.2'},token);assertEpoch(e);if(ok!==true)throw Error('Сеанс не подтверждён сервером');guardAt=now();})().catch(err=>{if(e===epoch)clear();throw err;}).finally(()=>{if(guardTask===task)guardTask=null;});guardTask=task;return task;}
  async function login(email,password,options={}){
   if(authBusy)throw Error('Вход уже выполняется');authBusy=true;clear();storageWarning='';const e=epoch;
   try{await forget();assertEpoch(e);const v=await request('/auth/v1/token?grant_type=password',{body:{email,password}});assertEpoch(e);session=parseSession(v);await guard(true);assertEpoch(e);remember=!!sessionStore&&options.remember===true;await persist(e);assertEpoch(e);return session.uid;}catch(err){if(e===epoch)clear();throw err;}finally{authBusy=false;}
@@ -214,5 +215,6 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
   return cache.read(cityKey(key,params),()=>pool(async()=>{assertEpoch(e);await guard();const token=await access();assertEpoch(e);try{const result=await rpcRaw(spec[0],spec[1],token);assertEpoch(e);if(spec[2]==='array'&&!Array.isArray(result)||spec[2]==='object'&&result!==null&&(!result||typeof result!=='object'||Array.isArray(result)))throw Error('Некорректный ответ сервера');return result;}catch(err){if(e===epoch&&err.status===401)clear();throw err;}}),options);
  }
  async function cityAct(key,params={}){const [name,args]=cityWrite(key,params);return mutation(async(token,e)=>{const r=await rpcRaw(name,args,token);assertEpoch(e);if(key==='write'&&!uuid(r))throw Error('Сохранение не подтверждено');return r;});}
- return {enabled,uid:()=>session?.uid||null,login,logout,restore,forget,storageWarning:()=>storageWarning,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish,publicationStatus,chatQuery,peekChat,chatAct,chatSend,chatSendMedia,chatMedia,postVideo,cityQuery,peekCity,cityAct,diagnostics:()=>({cache:cache.stats(),images:media.stats(),network:pool.stats(),downloads:bytePool.stats(),timings:metrics.snapshot()})};
+ function watchChats(onSignal,onState){if(!session||!enabled)return ()=>{};const e=epoch,uid=session.uid;const channel=createRealtime({origin:config.url,key:config.key,uid,token:async()=>{assertEpoch(e);const jwt=await access();assertEpoch(e);return jwt;},onSignal:()=>{if(e===epoch)onSignal();},onState:v=>{if(e===epoch)onState(v);}});const stop=()=>{realtimeStops.delete(stop);channel.stop();};realtimeStops.add(stop);channel.start();return stop;}
+ return {enabled,watchChats,uid:()=>session?.uid||null,login,logout,restore,forget,storageWarning:()=>storageWarning,clear,guard,read,peek,prefetch,images,query,peekSocial,act,publish,publicationStatus,chatQuery,peekChat,chatAct,chatSend,chatSendMedia,chatMedia,postVideo,cityQuery,peekCity,cityAct,diagnostics:()=>({cache:cache.stats(),images:media.stats(),network:pool.stats(),downloads:bytePool.stats(),timings:metrics.snapshot()})};
 }
