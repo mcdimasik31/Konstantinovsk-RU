@@ -115,10 +115,10 @@ export function createBackend(config,{fetcher=globalThis.fetch,now=()=>Date.now(
     assertEpoch(e);progress(i+1,keys.length);
     const freshToken=await access();assertEpoch(e);
     try{await request('/storage/v1/object/'+bucket+'/'+key,{body:assets[i],token:freshToken,upload:true});}
-    catch(err){assertEpoch(e);r=validateStatus(await rpcRaw('kr_publication_status',{request_value:op.id},await access()),op,uid,postId);assertEpoch(e);if(r.published)return postId;if(r.missing.includes(key))throw err;}
+    catch(err){assertEpoch(e);const statusToken=await access();assertEpoch(e);r=validateStatus(await rpcRaw('kr_publication_status',{request_value:op.id},statusToken),op,uid,postId);assertEpoch(e);if(r.published)return postId;if(r.missing.includes(key))throw err;}
     assertEpoch(e);
    }
-   r=validateStatus(await rpcRaw('kr_publication_finish',{request_value:op.id},await access()),op,uid,postId);assertEpoch(e);
+   const finishToken=await access();assertEpoch(e);r=validateStatus(await rpcRaw('kr_publication_finish',{request_value:op.id},finishToken),op,uid,postId);assertEpoch(e);
    if(!validPublication(r))throw Error('Публикация не подтверждена сервером');
    return postId;
   });

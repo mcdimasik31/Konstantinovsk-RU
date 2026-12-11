@@ -42,7 +42,7 @@ function composer(scope,id,e,officialAllowed=false,profileSection='post'){
  const update=()=>drafts.set(key,{body:box.value,official:official.checked});box.addEventListener('input',update);official.addEventListener('change',update);
  const status=el('p','muted','');status.setAttribute('role','status');
  const gallery=group('draft-gallery'),photos=()=>photoDraft?.key===key?photoDraft.assets:[];
- const current=()=>sequence===e&&backend.uid()===uid&&gallery.isConnected;
+ const current=()=>sequence===e&&backend.uid()===uid&&c.isConnected;
  const requestKey=op=>op.scope+':'+(op.scope==='community'?op.payload.community:uid)+(op.payload.section==='image'?':image':'');
  const pick=button('Добавить фото',async()=>{
   if(busy||request||!current())return;if(photoDraft&&photoDraft.key!==key){status.textContent='Завершите или очистите предыдущий черновик с фотографиями.';return;}
@@ -65,7 +65,7 @@ function composer(scope,id,e,officialAllowed=false,profileSection='post'){
   try{request=publicationOperation(request,scope,{id,body:box.value,official:official.checked,section:profileSection,kind:assets.length?'image':'none',count:assets.length,fingerprints:assets.map(a=>a.hash)});}catch(err){status.textContent=err.message;return;}
   const op=request;busy=true;box.disabled=true;official.disabled=true;draw();status.textContent='Отправляем…';
   try{await backend.publish(op,assets.map(a=>a.blob),(n,total)=>{if(current())status.textContent='Загрузка фото '+n+' из '+total;});success(op);}
-  catch(err){if(backend.uid()!==uid||request!==op)return;if(op.payload.kind==='none'&&err.phase==='begin'&&['22023','23514','42501','P0001','22P02'].includes(err.code)){request=null;status.textContent='Сервер отклонил публикацию. Проверьте текст и права доступа.';}else{status.textContent=String(err.message||'Ошибка отправки')+' · Повторите исходную запись или проверьте состояние.';if(current()&&!c.querySelector('.retry-status'))c.append(statusButton());}}
+  catch(err){if(backend.uid()!==uid||request!==op)return;if(err.phase==='begin'&&['23514','42501','P0001','22P02'].includes(err.code)){request=null;status.textContent='Сервер отклонил публикацию. Проверьте текст и права доступа.';}else{status.textContent=String(err.message||'Ошибка отправки')+' · Повторите исходную запись или проверьте состояние.';if(current()&&!c.querySelector('.retry-status'))c.append(statusButton());}}
   finally{busy=false;if(current()){box.disabled=!!request;official.disabled=!!request;draw();}}
  },'primary');
  const statusButton=()=>button('Проверить отправку',async()=>{if(busy||!request)return;busy=true;const original=request;try{const result=await backend.publicationStatus(original);if(request!==original||backend.uid()!==uid)return;if(result?.published)success(original);else if(result){status.textContent='Осталось загрузить фото: '+result.missing.length+'. Повторите отправку исходной записи.';}else status.textContent='Сервер пока не подтверждает отправку. Повторите исходную запись с тем же номером операции.';}catch(err){if(current())status.textContent=String(err.message||'Не удалось проверить отправку');}finally{busy=false;if(current())draw();}},'retry-status');
@@ -93,7 +93,7 @@ function showProfile(container,e,force){
   if(!r){container.replaceChildren(card(message('Профиль недоступен')));return;}
   const images=[],cover=el('div','cover');if(r.cover)images.push({bucket:'kr-profile-media',path:avatarPath(id,'cover'),node:cover});const profile=group('card profile-card',cover,group('row profile-line',avatar(r,images),group('stack',el('h2','',r.display_name),message('@'+r.username))),...(r.status?[el('p','',r.status)]:[]),...(r.bio?[el('p','body',r.bio)]:[]),...(!own?[personActions(r,e)]:[]));container.replaceChildren(...(!own?[button('← К жителям',()=>openTab('people'))]:[]),profile);
   if(r.full_profile!==true&&!own){container.append(card(message('Профиль закрыт')));fillImages(images,e);return;}
-  const posts=group('stack');container.append(choose([['all','Публикации'],['image','Фото'],['video','Видео']],filter,k=>{filter=k;page=0;mount();}),...(own&&(filter==='all'||filter==='image')?[composer('profile',id,e,false,filter==='image'?'image':'post')]:[]),posts);fillImages(images,e);
+  const posts=group('stack');container.append(choose([['all','Публикации'],['image','Фото'],['video','Видео']],filter,k=>{filter=k;page=0;mount();}),...(own&&(filter==='all'||filter==='image'&&native.available)?[composer('profile',id,e,false,filter==='image'?'image':'post')]:[]),posts);fillImages(images,e);
   void load(posts,'profilePosts',{id,section:filter,offset:page},e,data=>{const imgs=[];posts.replaceChildren();for(const p of data)posts.append(card(el('p','body',p.body||''),photos(p,imgs,'kr-post-media'),message(p.published_at?new Date(p.published_at).toLocaleString('ru-RU'):'')));if(!data.length)posts.append(card(message('Нет записей в этом разделе')));posts.append(pageBar(data.length,20));fillImages(imgs,e);},force);
  },force);
 }
